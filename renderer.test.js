@@ -25,3 +25,11 @@ test('procedural meshes, camera projection, tile picking and rotation',()=>{
   viewWidth=360;viewHeight=420;board.top();board.render();
   for(let r=2;r<=5;r++)for(let c=0;c<8;c++){let p=[c-3.5,.06,r-3.5],xy=board.project(p);assert.ok(xy.every(x=>Math.abs(x)<1));assert.equal(click(p),r*8+c);}
 });
+test('software 3D mode renders projected triangles without WebGL',()=>{
+  let count=0;
+  const ctx={clearRect(){},beginPath(){},moveTo(x,y){assert.ok(Number.isFinite(x)&&Number.isFinite(y));},lineTo(x,y){assert.ok(Number.isFinite(x)&&Number.isFinite(y));},closePath(){},fill(){count++;},stroke(){}};
+  const canvas={getContext:t=>t==='2d'?ctx:null,getBoundingClientRect:()=>({left:0,top:0,width:800,height:600}),addEventListener(){},style:{}};
+  globalThis.ResizeObserver=class{observe(){}};globalThis.requestAnimationFrame=()=>1;globalThis.devicePixelRatio=1;
+  const board=new Board3D(canvas,null,()=>{});assert.equal(board.software,true);board.board=parse().board;board.render();assert.ok(count>2000);
+  let [x,y]=board.project([.5,.7,2.5]);assert.equal(board.pick((x+1)*400,(1-y)*300),index('e2'));
+});

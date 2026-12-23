@@ -1,6 +1,6 @@
 # Ivory & Obsidian · 3D Chess
 
-An original, lightweight browser chess game with procedural WebGL chess pieces, an orbit camera, a keyboard-accessible 2D view, and a dependency-free chess engine.
+An original, lightweight browser chess game with procedural 3D chess pieces with WebGL or software rendering, an orbit camera, a keyboard-accessible 2D view, and a dependency-free chess engine.
 
 ## Play
 
@@ -12,7 +12,7 @@ python3 -m http.server 8000
 
 Visit http://localhost:8000. No accounts, API keys, backend, package installation, or external runtime assets are needed. A web server is required for JavaScript modules and the computer worker; opening index.html directly from disk is not supported.
 
-Select a piece, then a highlighted destination. Drag on the board to rotate the camera; scroll or use the zoom controls to change distance. Use 2D view for keyboard play or when WebGL is unavailable.
+Select a piece, then a highlighted destination. Drag on the board to rotate the camera; scroll or use the zoom controls to change distance. Use 2D view for keyboard play or when 3D rendering is unavailable. A Canvas software renderer maintains the 3D board on devices without WebGL.
 
 ## Features
 

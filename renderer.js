@@ -36,12 +36,18 @@ const rgb=h=>[parseInt(h.slice(0,2),16)/255,parseInt(h.slice(2,4),16)/255,parseI
 const HEIGHT={p:.95,r:1.24,n:1.47,b:1.45,q:1.65,k:1.72};
 export class Board3D{
   constructor(canvas,labels,choose){this.canvas=canvas;this.labels=labels;this.choose=choose;this.az=0;this.elev=.90;this.distance=14.8;this.fov=.67;this.board=[];this.selected=-1;this.targets=[];this.last=[];this.check=-1;this.hover=-1;this.flipped=false;
-    const gl=canvas.getContext('webgl',{antialias:true,alpha:true,powerPreference:'low-power'});if(!gl)throw Error('WebGL unavailable');this.gl=gl;
-    const shader=(type,src)=>{let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
-    let prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,vShader));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,fShader));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);this.prog=prog;
-    this.a=Object.fromEntries(['position','normal'].map(k=>[k,gl.getAttribLocation(prog,k)]));this.u=Object.fromEntries(['vp','model','tint','eye','shine','alpha','textureType'].map(k=>[k,gl.getUniformLocation(prog,k)]));
-    gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-    this.meshes={};for(let [k,v] of Object.entries({box:cube(),p:lathe(pawn),r:lathe(rook),b:lathe(bishop),q:lathe(queen),k:lathe(king),n:lathe(knightBase),horse:horse(),disk:lathe([[0,0],[.5,0],[.5,.015],[0,.015]],40),ring:lathe([[.40,0],[.50,0],[.50,.015],[.40,.015],[.40,0]],40),ball:lathe([[0,0],[.07,.03],[.09,.09],[.07,.15],[0,.18]],16)})){let buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.STATIC_DRAW);this.meshes[k]={buffer,count:v.length/6};}
+    const gl=canvas.getContext('webgl',{antialias:true,alpha:true,powerPreference:'low-power'});this.gl=gl;this.software=!gl;
+    if(gl){
+      const shader=(type,src)=>{let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
+      let prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,vShader));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,fShader));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);this.prog=prog;
+      this.a=Object.fromEntries(['position','normal'].map(k=>[k,gl.getAttribLocation(prog,k)]));this.u=Object.fromEntries(['vp','model','tint','eye','shine','alpha','textureType'].map(k=>[k,gl.getUniformLocation(prog,k)]));
+      gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+    }else{this.ctx=canvas.getContext('2d',{alpha:true});if(!this.ctx)throw Error('3D rendering unavailable');}
+    const detail=this.software?12:28, round=this.software?18:40;
+    this.meshes={};for(let [k,v] of Object.entries({box:cube(),p:lathe(pawn,detail),r:lathe(rook,detail),b:lathe(bishop,detail),q:lathe(queen,detail),k:lathe(king,detail),n:lathe(knightBase,detail),horse:horse(),disk:lathe([[0,0],[.5,0],[.5,.015],[0,.015]],round),ring:lathe([[.40,0],[.50,0],[.50,.015],[.40,.015],[.40,0]],round),ball:lathe([[0,0],[.07,.03],[.09,.09],[.07,.15],[0,.18]],this.software?8:16)})){
+      if(gl){let buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.STATIC_DRAW);this.meshes[k]={buffer,count:v.length/6};}
+      else{this.meshes[k]=new Float32Array(v);}
+    }
     this.events();this.observer=new ResizeObserver(()=>this.request());this.observer.observe(canvas);this.request();
   }
   events(){let drag=null;const c=this.canvas;
@@ -58,12 +64,13 @@ export class Board3D{
   update(data){Object.assign(this,data);this.request();}
   request(){if(!this.frame)this.frame=requestAnimationFrame(()=>{this.frame=0;this.render();});}
   draw(k,x,y,z,sx,sy,sz,rot,tint,shine=0,alpha=1,grain=0){
+    if(this.software){this.softwareDraw(k,x,y,z,sx,sy,sz,rot,tint,shine,alpha);return;}
     const {gl,a,u}=this,m=this.meshes[k];gl.bindBuffer(gl.ARRAY_BUFFER,m.buffer);gl.enableVertexAttribArray(a.position);gl.enableVertexAttribArray(a.normal);gl.vertexAttribPointer(a.position,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(a.normal,3,gl.FLOAT,false,24,12);
     gl.uniformMatrix4fv(u.model,false,model(x,y,z,sx,sy,sz,rot));gl.uniform3fv(u.tint,tint);gl.uniform1f(u.shine,shine);gl.uniform1f(u.alpha,alpha);gl.uniform1f(u.textureType,grain);gl.drawArrays(gl.TRIANGLES,0,m.count);
   }
-  render(){const {canvas:c,gl}=this;const rect=c.getBoundingClientRect();if(rect.width<2||rect.height<2)return;let ratio=Math.min(devicePixelRatio||1,1.7),w=Math.round(rect.width*ratio),h=Math.round(rect.height*ratio);if(c.width!==w||c.height!==h){c.width=w;c.height=h;}gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(this.prog);
+  render(){const {canvas:c,gl}=this;const rect=c.getBoundingClientRect();if(rect.width<2||rect.height<2)return;let ratio=Math.min(devicePixelRatio||1,this.software?1.25:1.7),w=Math.round(rect.width*ratio),h=Math.round(rect.height*ratio);if(c.width!==w||c.height!==h){c.width=w;c.height=h;}if(gl){gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(this.prog);}else{this.ctx.clearRect(0,0,w,h);this.triangles=[];this.layer=0;}
     const aspect=w/h,fit=Math.max(1,1.18/aspect),d=this.distance*fit;this.eye=[Math.sin(this.az)*Math.cos(this.elev)*d,Math.sin(this.elev)*d+.3,Math.cos(this.az)*Math.cos(this.elev)*d];this.target=[0,.3,0];this.forward=norm(sub(this.target,this.eye));this.right=norm(cross(this.forward,[0,1,0]));this.up=cross(this.right,this.forward);this.aspect=aspect;this.vp=mul(perspective(this.fov,aspect),view(this.eye,this.target));
-    gl.uniformMatrix4fv(this.u.vp,false,this.vp);gl.uniform3fv(this.u.eye,this.eye);
+    if(gl){gl.uniformMatrix4fv(this.u.vp,false,this.vp);gl.uniform3fv(this.u.eye,this.eye);}
     let box=(...a)=>this.draw('box',...a);
     box(0,-.35,0,8.8,.55,8.8,0,rgb('3e2920'),.12,1,1);
     box(0,-.12,0,8.61,.12,8.61,0,rgb('a37c4c'),.28,1,1);
@@ -73,8 +80,10 @@ export class Board3D{
       if(this.last.includes(i))tile=light?'cfb567':'9a793b';if(this.selected===i)tile='c2a44f';if(this.check===i)tile='b55746';if(this.hover===i&&this.selected!==i&&this.check!==i)tile=light?'ead0a0':'90684b';
       box(x,.013,z,.995,.085,.995,0,rgb(tile),.05,1,1);
     }
+    this.layer=1;
     for(let i of this.targets){const x=i%8-3.5,z=(i>>3)-3.5;this.draw(this.board[i]?'ring':'disk',x,.061,z,this.board[i] ? .91 : .25,1,this.board[i] ? .91 : .25,0,rgb('e3d37a'),.10,.86);}
     for(let i=0;i<64;i++){let p=this.board[i];if(!p)continue;const x=i%8-3.5,z=(i>>3)-3.5;this.draw('disk',x,.068,z,.66,1,.60,0,rgb('21180f'),0,.28);}
+    this.layer=2;
     for(let i=0;i<64;i++){const p=this.board[i];if(!p)continue;const k=p.toLowerCase(),white=p===p.toUpperCase(),x=i%8-3.5,z=(i>>3)-3.5;let tint=rgb(white?'eee0c3':'303639'),shine=white ? .23 : .39,rot=white?Math.PI:0;
       this.draw(k,x,.07,z,1,1,1,rot,tint,shine);
       if(k==='n'){this.draw('horse',x,.07,z,1,1,1,rot,tint,shine);for(let side of [-1,1])this.draw('ball',x+side*.145,1.21,z+(white?-.10:.10),.17,.17,.17,0,rgb(white?'5d4933':'c3a56b'),.12);}
@@ -82,7 +91,30 @@ export class Board3D{
       if(k==='q')for(let j=0;j<8;j++){let a=j*Math.PI/4;this.draw('ball',x+.25*Math.cos(a),1.44,z+.25*Math.sin(a),.67,.65,.67,0,tint,shine);}
       if(k==='k'){box(x,1.61,z,.095,.3,.105,0,tint,shine);box(x,1.65,z,.32,.09,.105,0,tint,shine);}
     }
+    if(this.software)this.paintSoftware();
     this.drawLabels(rect.width,rect.height,ratio);
+  }
+  // CPU path for devices where WebGL is blocked. The same 3D meshes and
+  // perspective camera are projected, shaded, and depth sorted into Canvas 2D.
+  softwareDraw(k,x,y,z,sx,sy,sz,rot,tint,shine,alpha){
+    const verts=this.meshes[k],co=Math.cos(rot),si=Math.sin(rot),light=norm([-4,8,5]),w=this.canvas.width,h=this.canvas.height;
+    for(let j=0;j<verts.length;j+=18){
+      const positions=[];let nx=0,ny=0,nz=0;
+      for(let a=j;a<j+18;a+=6){let vx=verts[a]*sx,vz=verts[a+2]*sz;positions.push([x+co*vx+si*vz,y+verts[a+1]*sy,z-si*vx+co*vz]);nx+=verts[a+3]/sx;ny+=verts[a+4]/sy;nz+=verts[a+5]/sz;}
+      const n=norm([co*nx+si*nz,ny,-si*nx+co*nz]),center=[(positions[0][0]+positions[1][0]+positions[2][0])/3,(positions[0][1]+positions[1][1]+positions[2][1])/3,(positions[0][2]+positions[1][2]+positions[2][2])/3],v=norm(sub(this.eye,center));
+      if(dot(n,v)<=.01)continue;
+      let points=positions.map(p=>{const [u,v]=this.project(p);return [(u+1)*w/2,(1-v)*h/2];});
+      const half=norm(add(light,v)),diff=Math.max(0,dot(n,light)),spec=Math.pow(Math.max(0,dot(n,half)),24)*shine,rim=Math.pow(1-Math.max(0,dot(n,v)),3)*shine*.13;
+      const col=tint.map((c,i)=>Math.round(255*Math.max(0,Math.min(1,c*(.48+.57*diff)+spec*[1,.87,.69][i]+rim))));
+      this.triangles.push({points,depth:dot(sub(center,this.eye),this.forward),layer:this.layer,color:`rgb(${col.join(',')})`,alpha});
+    }
+  }
+  paintSoftware(){
+    const ctx=this.ctx;this.triangles.sort((a,b)=>a.layer-b.layer||b.depth-a.depth);ctx.lineJoin='round';
+    for(const {points,color,alpha} of this.triangles){
+      ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.strokeStyle=color;ctx.lineWidth=.55;ctx.beginPath();ctx.moveTo(...points[0]);ctx.lineTo(...points[1]);ctx.lineTo(...points[2]);ctx.closePath();ctx.fill();if(alpha===1)ctx.stroke();
+    }
+    ctx.globalAlpha=1;this.triangles=[];
   }
   project(p){const m=this.vp,x=p[0],y=p[1],z=p[2],w=m[3]*x+m[7]*y+m[11]*z+m[15];return [(m[0]*x+m[4]*y+m[8]*z+m[12])/w,(m[1]*x+m[5]*y+m[9]*z+m[13])/w];}
   drawLabels(w,h,ratio){const canvas=this.labels;if(!canvas)return;let cw=Math.round(w*ratio),ch=Math.round(h*ratio);if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}let ctx=canvas.getContext('2d');ctx.clearRect(0,0,cw,ch);ctx.font=`${Math.max(10,Math.min(14,w/45))*ratio}px system-ui`;ctx.fillStyle='#e8cca3';ctx.textAlign='center';ctx.textBaseline='middle';

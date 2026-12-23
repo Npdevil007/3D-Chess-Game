@@ -61,7 +61,7 @@ function renderFlat(targets,last,check){
   }if(focus!==undefined)board.querySelector('[data-square="'+focus+'"]')?.focus({preventScroll:true});
 }
 function setFlat(value){flat=value;flatBoard.hidden=!flat;$('boardCanvas').hidden=flat;$('labels').hidden=flat;$('viewToggle').textContent=flat?'3D view':'2D view';$('viewToggle').setAttribute('aria-pressed',String(flat));for(let key of ['topView','zoomOut','zoomIn','resetView'])$(key).disabled=flat;$('boardHint').textContent=flat?'Choose a piece, then a highlighted square. Use Tab and Enter to play with a keyboard.':'Select a piece, then a highlighted square. Drag the board to orbit; use the scroll wheel or +/− to zoom.';render();if(!flat)renderer?.request();}
-try{renderer=new Board3D($('boardCanvas'),$('labels'),selectSquare);}catch(e){console.warn(e);setFlat(true);$('viewToggle').disabled=true;$('viewToggle').textContent='2D only';toast('WebGL is unavailable. Playing in 2D.');}
+try{renderer=new Board3D($('boardCanvas'),$('labels'),selectSquare);if(renderer.software)toast('Software 3D mode. Switch to 2D for lower graphics load.');}catch(e){console.warn(e);setFlat(true);$('viewToggle').disabled=true;$('viewToggle').textContent='2D only';toast('3D is unavailable. Playing in 2D.');}
 $('boardCanvas').addEventListener('webglcontextlost',e=>{e.preventDefault();setFlat(true);$('viewToggle').disabled=true;$('viewToggle').textContent='2D only';toast('Graphics context lost. Playing in 2D.');});
 $('viewToggle').onclick=()=>setFlat(!flat);
 $('rotate').onclick=()=>{flipped=!flipped;renderer?.flip();render();};
