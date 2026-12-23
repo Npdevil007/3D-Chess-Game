@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Game,parse,fen,START,legal,apply,index,inCheck,positionKey,status} from './engine.js';
+import {chooseMove} from './ai.js';
+const play=(g,...moves)=>moves.forEach(m=>assert.ok(g.move(index(m.slice(0,2)),index(m.slice(2,4)),m[4])));
+const perft=(s,d)=>d===0?1:legal(s).reduce((n,m)=>n+perft(apply(s,m),d-1),0);
+test('starting position and reference perft',()=>{let s=parse();assert.equal(fen(s),START);assert.equal(perft(s,1),20);assert.equal(perft(s,2),400);assert.equal(perft(s,3),8902);assert.equal(perft(s,4),197281);});
+test('castling-rich reference position',()=>{let s=parse('r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1');assert.equal(perft(s,1),48);assert.equal(perft(s,2),2039);assert.equal(perft(s,3),97862);});
+test('illegal turns, checkmate, notation and undo',()=>{let g=new Game();assert.equal(g.move(index('e7'),index('e5')),false);play(g,'f2f3','e7e5','g2g4','d8h4');assert.equal(g.result().winner,'b');assert.equal(g.history.at(-1).san,'Qh4#');g.undo();assert.equal(g.result().over,false);});
+test('castle and undo both pieces',()=>{let g=new Game('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1');play(g,'e1g1','e8c8');assert.equal(g.state.board[index('f1')],'R');assert.equal(g.state.board[index('d8')],'r');assert.equal(g.state.rights,'');g.undo();assert.equal(g.state.board[index('a8')],'r');});
+test('cannot castle through attack or expose king',()=>{let s=parse('4kr2/8/8/8/8/8/8/4K2R w K - 0 1');assert.ok(!legal(s).some(m=>m.castle));let g=new Game('4r1k1/8/8/8/8/8/4R3/4K3 w - - 0 1');assert.equal(g.move(index('e2'),index('f2')),false);});
+test('en passant expires and handles discovered check',()=>{let g=new Game();play(g,'e2e4','a7a6','e4e5','d7d5','e5d6');assert.equal(g.state.board[index('d5')],null);assert.equal(g.history.at(-1).captured,'p');g.undo();assert.equal(g.state.board[index('d5')],'p');let s=parse('k7/8/8/r4pPK/8/8/8/8 w - f6 0 1');assert.ok(!legal(s).some(m=>m.enPassant!==undefined));assert.equal(positionKey(s).split(' ')[3],'-');});
+test('four promotions, underpromotion and undo',()=>{let g=new Game('7k/P7/8/8/8/8/8/7K w - - 0 1');assert.equal(g.moves().filter(m=>m.from===8).length,4);play(g,'a7a8n');assert.equal(g.state.board[0],'N');assert.equal(g.result().reason,'Insufficient material');g.undo();assert.equal(g.state.board[8],'P');});
+test('stalemate, fifty move draw, repetition and undo',()=>{assert.equal(status(parse('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1')).reason,'Stalemate');assert.equal(status(parse('7k/8/8/8/8/8/8/R6K w - - 100 1')).reason,'50-move rule');let g=new Game();play(g,'g1f3','g8f6','f3g1','f6g8','g1f3','g8f6','f3g1','f6g8');assert.equal(g.result().reason,'Threefold repetition');g.undo();assert.equal(g.result().over,false);});
+test('AI returns legal move',()=>{let s=parse();for(let level of ['easy','medium','hard']){let m=chooseMove(s,level,150);assert.ok(legal(s).some(x=>JSON.stringify(x)===JSON.stringify(m)));}});
