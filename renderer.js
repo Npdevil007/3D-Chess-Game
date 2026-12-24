@@ -1,3 +1,5 @@
+import {themeFor} from './themes.js';
+import {transitionFor,frameFor} from './animation.js';
 // A small WebGL renderer: procedural solid meshes, lighting and orbit camera.
 const sub=(a,b)=>a.map((x,i)=>x-b[i]), dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -35,7 +37,7 @@ function horse(){
 const rgb=h=>[parseInt(h.slice(0,2),16)/255,parseInt(h.slice(2,4),16)/255,parseInt(h.slice(4,6),16)/255];
 const HEIGHT={p:.95,r:1.24,n:1.47,b:1.45,q:1.65,k:1.72};
 export class Board3D{
-  constructor(canvas,labels,choose){this.canvas=canvas;this.labels=labels;this.choose=choose;this.az=0;this.elev=.90;this.distance=14.8;this.fov=.67;this.board=[];this.selected=-1;this.targets=[];this.last=[];this.check=-1;this.hover=-1;this.flipped=false;
+  constructor(canvas,labels,choose){this.canvas=canvas;this.labels=labels;this.choose=choose;this.az=0;this.elev=.90;this.distance=14.8;this.fov=.67;this.board=[];this.selected=-1;this.targets=[];this.last=[];this.check=-1;this.hover=-1;this.flipped=false;this.theme=themeFor('classic');this.transition=null;
     const gl=canvas.getContext('webgl',{antialias:true,alpha:true,powerPreference:'low-power'});this.gl=gl;this.software=!gl;
     if(gl){
       const shader=(type,src)=>{let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
@@ -62,6 +64,9 @@ export class Board3D{
   reset(){this.az=this.flipped?Math.PI:0;this.elev=.90;this.distance=14.8;this.request();}
   top(){this.elev=1.52;this.request();}
   update(data){Object.assign(this,data);this.request();}
+  setTheme(id){this.theme=themeFor(id);this.request();}
+  animate(entry){this.transition=transitionFor(entry,performance.now());this.request();}
+  cancelAnimation(){this.transition=null;this.request();}
   request(){if(!this.frame)this.frame=requestAnimationFrame(()=>{this.frame=0;this.render();});}
   draw(k,x,y,z,sx,sy,sz,rot,tint,shine=0,alpha=1,grain=0){
     if(this.software){this.softwareDraw(k,x,y,z,sx,sy,sz,rot,tint,shine,alpha);return;}
@@ -71,28 +76,44 @@ export class Board3D{
   render(){const {canvas:c,gl}=this;const rect=c.getBoundingClientRect();if(rect.width<2||rect.height<2)return;let ratio=Math.min(devicePixelRatio||1,this.software?1.25:1.7),w=Math.round(rect.width*ratio),h=Math.round(rect.height*ratio);if(c.width!==w||c.height!==h){c.width=w;c.height=h;}if(gl){gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(this.prog);}else{this.ctx.clearRect(0,0,w,h);this.triangles=[];this.layer=0;}
     const aspect=w/h,fit=Math.max(1,1.18/aspect),d=this.distance*fit;this.eye=[Math.sin(this.az)*Math.cos(this.elev)*d,Math.sin(this.elev)*d+.3,Math.cos(this.az)*Math.cos(this.elev)*d];this.target=[0,.3,0];this.forward=norm(sub(this.target,this.eye));this.right=norm(cross(this.forward,[0,1,0]));this.up=cross(this.right,this.forward);this.aspect=aspect;this.vp=mul(perspective(this.fov,aspect),view(this.eye,this.target));
     if(gl){gl.uniformMatrix4fv(this.u.vp,false,this.vp);gl.uniform3fv(this.u.eye,this.eye);}
+    const theme=this.theme,frame=frameFor(this.transition,performance.now());
+    if(!frame)this.transition=null;
     let box=(...a)=>this.draw('box',...a);
-    box(0,-.35,0,8.8,.55,8.8,0,rgb('3e2920'),.12,1,1);
-    box(0,-.12,0,8.61,.12,8.61,0,rgb('a37c4c'),.28,1,1);
-    box(0,-.057,0,8.42,.12,8.42,0,rgb('452c20'),.12,1,1);
-    box(0,-.60,0,8.50,.13,8.50,0,rgb('1c1917'),.08);
-    for(let i=0;i<64;i++){const x=i%8-3.5,z=(i>>3)-3.5,light=((i%8)+(i>>3))%2===0;let tile=light?'d5ae7a':'76523d';
-      if(this.last.includes(i))tile=light?'cfb567':'9a793b';if(this.selected===i)tile='c2a44f';if(this.check===i)tile='b55746';if(this.hover===i&&this.selected!==i&&this.check!==i)tile=light?'ead0a0':'90684b';
-      box(x,.013,z,.995,.085,.995,0,rgb(tile),.05,1,1);
+    box(0,-.35,0,8.8,.55,8.8,0,rgb(theme.base),.12,1,theme.grain);
+    box(0,-.12,0,8.61,.12,8.61,0,rgb(theme.trim),.28,1,theme.grain);
+    box(0,-.057,0,8.42,.12,8.42,0,rgb(theme.frame),.12,1,theme.grain);
+    box(0,-.60,0,8.50,.13,8.50,0,rgb(theme.foot),.08);
+    for(let i=0;i<64;i++){const x=i%8-3.5,z=(i>>3)-3.5,light=((i%8)+(i>>3))%2===0;let tile=light?theme.light:theme.dark;
+      if(this.last.includes(i))tile=light?theme.lastLight:theme.lastDark;if(this.selected===i)tile=theme.selected;if(this.check===i)tile='b55746';if(this.hover===i&&this.selected!==i&&this.check!==i)tile=light?theme.hoverLight:theme.hoverDark;
+      box(x,.013,z,.995,.085,.995,0,rgb(tile),.05,1,theme.grain);
     }
     this.layer=1;
-    for(let i of this.targets){const x=i%8-3.5,z=(i>>3)-3.5;this.draw(this.board[i]?'ring':'disk',x,.061,z,this.board[i] ? .91 : .25,1,this.board[i] ? .91 : .25,0,rgb('e3d37a'),.10,.86);}
-    for(let i=0;i<64;i++){let p=this.board[i];if(!p)continue;const x=i%8-3.5,z=(i>>3)-3.5;this.draw('disk',x,.068,z,.66,1,.60,0,rgb('21180f'),0,.28);}
+    for(let i of this.targets){const x=i%8-3.5,z=(i>>3)-3.5;this.draw(this.board[i]?'ring':'disk',x,.061,z,this.board[i] ? .91 : .25,1,this.board[i] ? .91 : .25,0,rgb(theme.accent),.10,.86);}
+    for(let i=0;i<64;i++){let p=this.board[i];if(!p)continue;const pose=frame?.poses.get(i),x=pose?.x??i%8-3.5,z=pose?.z??(i>>3)-3.5;this.draw('disk',x,.068,z,.66,1,.60,0,rgb('21180f'),0,.28);}
+    if(frame?.capture&&frame.capture.progress>0){const {x,z,progress}=frame.capture,rad=.7+progress*1.4;this.draw('ring',x,.080,z,rad,1,rad,0,rgb(theme.accent),.25,(1-progress)*.85);}
     this.layer=2;
-    for(let i=0;i<64;i++){const p=this.board[i];if(!p)continue;const k=p.toLowerCase(),white=p===p.toUpperCase(),x=i%8-3.5,z=(i>>3)-3.5;let tint=rgb(white?'eee0c3':'303639'),shine=white ? .23 : .39,rot=white?Math.PI:0;
-      this.draw(k,x,.07,z,1,1,1,rot,tint,shine);
-      if(k==='n'){this.draw('horse',x,.07,z,1,1,1,rot,tint,shine);for(let side of [-1,1])this.draw('ball',x+side*.145,1.21,z+(white?-.10:.10),.17,.17,.17,0,rgb(white?'5d4933':'c3a56b'),.12);}
-      if(k==='r')for(let j=0;j<6;j++){let a=j*Math.PI/3;box(x+.22*Math.cos(a),1.20,z+.22*Math.sin(a),.13,.19,.16,-a,tint,shine);}
-      if(k==='q')for(let j=0;j<8;j++){let a=j*Math.PI/4;this.draw('ball',x+.25*Math.cos(a),1.44,z+.25*Math.sin(a),.67,.65,.67,0,tint,shine);}
-      if(k==='k'){box(x,1.61,z,.095,.3,.105,0,tint,shine);box(x,1.65,z,.32,.09,.105,0,tint,shine);}
+    for(let i=0;i<64;i++){
+      let p=this.board[i];if(!p)continue;const pose=frame?.poses.get(i);this.drawPiece(pose?.piece||p,pose?.x??i%8-3.5,.07+(pose?.y||0),pose?.z??(i>>3)-3.5);
+    }
+    if(frame?.capture){
+      const {x,z,piece,progress}=frame.capture;
+      if(progress<.9)this.drawPiece(piece,x,.07+progress*.7,z,Math.max(.08,1-progress),1-progress);
+      this.layer=3;
+      for(let i=0;i<10&&progress>0;i++){const a=i*Math.PI/5,r=.15+progress*.85;
+        this.draw('ball',x+Math.cos(a)*r,.14+Math.sin(progress*Math.PI)*(.4+(i%3)*.15),z+Math.sin(a)*r,.45,.45,.45,0,rgb(theme.accent),.4,1-progress);
+      }
     }
     if(this.software)this.paintSoftware();
-    this.drawLabels(rect.width,rect.height,ratio);
+    this.drawLabels(rect.width,rect.height,ratio);if(frame)this.request();
+  }
+  drawPiece(p,x,y,z,size=1,alpha=1){
+    const k=p.toLowerCase(),white=p===p.toUpperCase(),theme=this.theme,tint=rgb(white?theme.white:theme.black),shine=white ? .23 : .39,rot=white?Math.PI:0;
+    const draw=(mesh,dx,dy,dz,sx,sy,sz,r,col=tint,gloss=shine)=>this.draw(mesh,x+dx*size,y+dy*size,z+dz*size,sx*size,sy*size,sz*size,r,col,gloss,alpha);
+    draw(k,0,0,0,1,1,1,rot);
+    if(k==='n'){draw('horse',0,0,0,1,1,1,rot);for(let side of [-1,1])draw('ball',side*.145,1.14,white?-.10:.10,.17,.17,.17,0,rgb(white?'5d4933':'c3a56b'),.12);}
+    if(k==='r')for(let j=0;j<6;j++){let a=j*Math.PI/3;draw('box',.22*Math.cos(a),1.13,.22*Math.sin(a),.13,.19,.16,-a);}
+    if(k==='q')for(let j=0;j<8;j++){let a=j*Math.PI/4;draw('ball',.25*Math.cos(a),1.37,.25*Math.sin(a),.67,.65,.67,0);}
+    if(k==='k'){draw('box',0,1.54,0,.095,.3,.105,0);draw('box',0,1.58,0,.32,.09,.105,0);}
   }
   // CPU path for devices where WebGL is blocked. The same 3D meshes and
   // perspective camera are projected, shaded, and depth sorted into Canvas 2D.
@@ -117,7 +138,7 @@ export class Board3D{
     ctx.globalAlpha=1;this.triangles=[];
   }
   project(p){const m=this.vp,x=p[0],y=p[1],z=p[2],w=m[3]*x+m[7]*y+m[11]*z+m[15];return [(m[0]*x+m[4]*y+m[8]*z+m[12])/w,(m[1]*x+m[5]*y+m[9]*z+m[13])/w];}
-  drawLabels(w,h,ratio){const canvas=this.labels;if(!canvas)return;let cw=Math.round(w*ratio),ch=Math.round(h*ratio);if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}let ctx=canvas.getContext('2d');ctx.clearRect(0,0,cw,ch);ctx.font=`${Math.max(10,Math.min(14,w/45))*ratio}px system-ui`;ctx.fillStyle='#e8cca3';ctx.textAlign='center';ctx.textBaseline='middle';
+  drawLabels(w,h,ratio){const canvas=this.labels;if(!canvas)return;let cw=Math.round(w*ratio),ch=Math.round(h*ratio);if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}let ctx=canvas.getContext('2d');ctx.clearRect(0,0,cw,ch);ctx.font=`${Math.max(10,Math.min(14,w/45))*ratio}px system-ui`;ctx.fillStyle='#'+this.theme.labelColor;ctx.textAlign='center';ctx.textBaseline='middle';
     const write=(s,p)=>{let [x,y]=this.project(p);ctx.fillText(s,(x+1)*cw/2,(1-y)*ch/2);};
     for(let i=0;i<8;i++){write('abcdefgh'[i],[i-3.5,.057,4.17]);write('abcdefgh'[i],[i-3.5,.057,-4.17]);write(String(8-i),[-4.17,.057,i-3.5]);write(String(8-i),[4.17,.057,i-3.5]);}
   }
