@@ -71,3 +71,11 @@ input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.time-inp
   @keyframes mate-in { from { opacity: 0; transform: translateY(16px) scale(.94); } }
   @keyframes mate-float { 50% { translate: 0 -5px; } }
 }
+
+.view-controls svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+#lockBoard[aria-pressed=true] { background: #f8df9e; color: #202a22; }
+#sound[aria-pressed=true] .mute, #sound[aria-pressed=false] .waves { display: none; }
+@media(max-width:370px) {
+  .view-controls { gap: 3px; }
+  .view-controls button { width: min(32px, 11vw); }
+}

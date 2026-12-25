@@ -1,5 +1,6 @@
+import {boardSound} from './sound.js';
 import {color,kind,square} from './engine.js';
-import {Board3D} from './renderer.js?v=2';
+import {Board3D} from './renderer.js?v=7';
 import {chooseMove} from './ai.js';
 import {Match,DEFAULT_SETTINGS,formatClock,restoreMatch,replayPosition,KEYS,loadSaved,writeSaved} from './match.js';
 import {THEMES,themeFor} from './themes.js';
@@ -11,6 +12,24 @@ const names={p:'pawn',r:'rook',n:'knight',b:'bishop',q:'queen',k:'king'};
 const sideName=s=>s==='w'?'White':'Black',levelName={easy:'Beginner',medium:'Medium',hard:'Hard'};
 const reduced=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches||false;
 let storage;try{storage=window.localStorage;}catch{storage=null;}
+const playSound=boardSound($('sound'),loadSaved(storage,'chess.sound',true),on=>writeSaved(storage,'chess.sound',on));
+let locked=loadSaved(storage,'chess.cameraLocked',false);
+function updateControls(){
+  const lock=$('lockBoard');
+  lock.hidden=flat;
+  lock.title=locked?'Unlock camera':'Lock camera';
+  lock.setAttribute('aria-pressed',String(locked));
+  if(renderer)renderer.setLocked(locked);
+  for(const id of ['rotate','topView','zoomOut','zoomIn','resetView']){
+    $(id).disabled=flat?id!=='rotate':locked;
+  }
+}
+$('lockBoard').onclick=()=>{
+  locked=!locked;
+  writeSaved(storage,'chess.cameraLocked',locked);
+  updateControls();
+  render();
+};
 let saved=loadSaved(storage,KEYS.archive,[]);saved=Array.isArray(saved)?saved.filter(x=>x&&x.version===1&&Array.isArray(x.moves)).slice(0,30):[];
 let match=new Match(DEFAULT_SETTINGS),review=null,selected=-1,renderer=null,flat=false,flipped=false,pending=null,worker=null,thinking=false,token=0,aiDelay=null,toastTimer,inputLockedUntil=0,replayTimer=null;
 let themeId=loadSaved(storage,KEYS.theme,'classic');if(!Object.hasOwn(THEMES,themeId))themeId='classic';
@@ -97,8 +116,9 @@ function render(entry=null){
   banner.textContent=mate?'Checkmate · '+sideName(result.winner)+' wins':'THE BOARD';
   $('boardHint').textContent=result.over
     ? (review?'Final position. Step back to review the moves.':'Game over. Review the moves or start a new game.')
-    : flat?'Choose a piece, then a highlighted square. Use Tab and Enter to play with a keyboard.':'Select a piece, then a highlighted square. Drag the board to orbit; use the scroll wheel or +/− to zoom.';
+    : flat?'Choose a piece, then a highlighted square. Use Tab and Enter to play with a keyboard.':locked?'Camera locked. Select a piece and a highlighted square to move.':'Select a piece, then a highlighted square. Drag the board to orbit; use the scroll wheel or +/− to zoom.';
   renderer?.update({board:s.board,selected:review?-1:selected,targets,last,check});
+  if(entry)playSound(!!entry.captured,reduced()?0:MOVE_MS-(entry.captured?115:35));
   if(entry&&!flat&&!reduced())renderer?.animate(entry);
   if(flat)renderFlat(g,targets,last,check,entry);
   for(let side of ['w','b']){
@@ -164,7 +184,7 @@ function animateFlat(entry,board){
 }
 function setFlat(value){
   flat=value;flatBoard.hidden=!flat;$('boardCanvas').hidden=flat;$('labels').hidden=flat;$('viewToggle').textContent=flat?'3D view':'2D view';$('viewToggle').setAttribute('aria-pressed',String(flat));
-  for(let key of ['topView','zoomOut','zoomIn','resetView'])$(key).disabled=flat;
+  updateControls();
   cancelVisuals();render();if(!flat)renderer?.request();
 }
 function orient(wantFlip,reset=false){
@@ -186,7 +206,7 @@ try{renderer=new Board3D($('boardCanvas'),$('labels'),selectSquare);}catch(e){co
 $('boardCanvas').addEventListener('webglcontextlost',e=>{e.preventDefault();setFlat(true);$('viewToggle').disabled=true;$('viewToggle').textContent='2D only';toast('Graphics context lost. Playing in 2D.');});
 $('viewToggle').onclick=()=>setFlat(!flat);
 $('rotate').onclick=()=>{cancelVisuals();orient(!flipped);render();};$('topView').onclick=()=>renderer?.top();$('zoomOut').onclick=()=>renderer?.zoom(1.3);$('zoomIn').onclick=()=>renderer?.zoom(-1.3);$('resetView').onclick=()=>renderer?.reset();
-setTheme(themeId,false);orient(match.settings.mode==='computer'&&match.settings.human==='b',true);
+updateControls();setTheme(themeId,false);orient(match.settings.mode==='computer'&&match.settings.human==='b',true);
 function updateTimeInputs(){
   const v=$('timeControl').value,custom=v==='custom',timed=v!=='0';$('timeInputs').hidden=!timed;$('customTime').hidden=!custom;$('customMinutes').disabled=!custom;$('increment').disabled=!timed;
 }

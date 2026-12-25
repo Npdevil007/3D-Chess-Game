@@ -15,7 +15,12 @@ function cube(){let v=[];const faces=[[[1,0,0],[.5,-.5,-.5],[.5,.5,-.5],[.5,.5,.
 function lathe(profile,steps=28){let v=[];function vertex(j,a){const [r,y]=profile[j],before=profile[Math.max(0,j-1)],after=profile[Math.min(profile.length-1,j+1)];let dy=after[1]-before[1],dr=after[0]-before[0];const n=norm([dy*Math.cos(a),-dr,dy*Math.sin(a)]);return [r*Math.cos(a),y,r*Math.sin(a),...n];}
   for(let j=0;j<profile.length-1;j++)for(let i=0;i<steps;i++){let a=i/steps*Math.PI*2,b=(i+1)/steps*Math.PI*2;let p=vertex(j,a),q=vertex(j,b),r=vertex(j+1,b),s=vertex(j+1,a);v.push(...p,...s,...r,...p,...r,...q);}return v;}
 const base=[[0,0],[.28,0],[.32,.035],[.32,.09],[.29,.13],[.25,.16],[.25,.20],[.29,.225],[.27,.26],[.18,.29]];
-const pawn=[...base,[.125,.38],[.09,.56],[.12,.59],[.17,.61],[.18,.65],[.12,.69],[.17,.72],[.2,.8],[.18,.87],[.12,.92],[0,.95]];
+// Revolve a stepped plinth, tapered stem and circular head profile.
+const pawn=[...base,[.145,.35],[.105,.46],[.10,.54],[.185,.575],[.20,.61],[.18,.64],[.11,.66],
+  ...Array.from({length:11},(_,i)=>{
+    const angle=-1.05+i*(Math.PI/2+1.05)/10;
+    return [.218*Math.cos(angle),.85+.218*Math.sin(angle)];
+  })];
 const rook=[...base,[.21,.36],[.20,.75],[.27,.80],[.28,.86],[.28,1.08],[.20,1.08],[.20,1.0],[0,1.0]];
 const bishop=[...base,[.13,.42],[.10,.79],[.20,.84],[.23,.90],[.17,.96],[.16,1.02],[.21,1.10],[.20,1.16],[.11,1.28],[.04,1.34],[.075,1.38],[.05,1.43],[0,1.45]];
 const queen=[...base,[.13,.45],[.10,.91],[.22,1.01],[.23,1.07],[.17,1.11],[.16,1.16],[.27,1.34],[.23,1.4],[.15,1.42],[.09,1.36],[.08,1.40],[.12,1.46],[.10,1.54],[0,1.57]];
@@ -35,9 +40,9 @@ function horse(){
   return verts;
 }
 const rgb=h=>[parseInt(h.slice(0,2),16)/255,parseInt(h.slice(2,4),16)/255,parseInt(h.slice(4,6),16)/255];
-const HEIGHT={p:.95,r:1.24,n:1.47,b:1.45,q:1.65,k:1.72};
+const HEIGHT={p:1.068,r:1.24,n:1.47,b:1.45,q:1.65,k:1.72};
 export class Board3D{
-  constructor(canvas,labels,choose){this.canvas=canvas;this.labels=labels;this.choose=choose;this.az=0;this.elev=.90;this.distance=14.8;this.fov=.67;this.board=[];this.selected=-1;this.targets=[];this.last=[];this.check=-1;this.hover=-1;this.flipped=false;this.theme=themeFor('classic');this.transition=null;
+  constructor(canvas,labels,choose){this.canvas=canvas;this.labels=labels;this.choose=choose;this.az=0;this.elev=1.09;this.distance=14.8;this.fov=.67;this.board=[];this.selected=-1;this.targets=[];this.last=[];this.check=-1;this.hover=-1;this.flipped=false;this.theme=themeFor('classic');this.transition=null;
     const gl=canvas.getContext('webgl',{antialias:true,alpha:true,powerPreference:'low-power'});this.gl=gl;this.software=!gl;
     if(gl){
       const shader=(type,src)=>{let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
@@ -54,14 +59,19 @@ export class Board3D{
   }
   events(){let drag=null;const c=this.canvas;
     c.addEventListener('pointerdown',e=>{if(e.button!==0&&e.button!==2)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,az:this.az,elev:this.elev,moved:false};c.setPointerCapture(e.pointerId);});
-    c.addEventListener('pointermove',e=>{if(drag&&drag.id===e.pointerId){let dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>7)drag.moved=true;if(drag.moved){this.az=drag.az-dx*.008;this.elev=Math.max(.35,Math.min(1.52,drag.elev+dy*.007));c.style.cursor='grabbing';this.request();}}else if(e.pointerType==='mouse'){let i=this.pick(e.clientX,e.clientY);if(i!==this.hover){this.hover=i;this.request();}}});
-    c.addEventListener('pointerup',e=>{if(drag?.id===e.pointerId){if(!drag.moved&&e.button===0){const i=this.pick(e.clientX,e.clientY);if(i>=0)this.choose(i);}drag=null;c.style.cursor='grab';}});
-    c.addEventListener('pointercancel',()=>{drag=null;c.style.cursor='grab';});c.addEventListener('pointerleave',()=>{this.hover=-1;this.request();});
-    c.addEventListener('wheel',e=>{e.preventDefault();this.zoom(e.deltaY*.012);},{passive:false});c.addEventListener('contextmenu',e=>e.preventDefault());
+    c.addEventListener('pointermove',e=>{if(drag&&drag.id===e.pointerId){let dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>7)drag.moved=true;if(drag.moved&&!this.locked){this.az=drag.az-dx*.008;this.elev=Math.max(.35,Math.min(1.52,drag.elev+dy*.007));c.style.cursor='grabbing';this.request();}}else if(e.pointerType==='mouse'){let i=this.pick(e.clientX,e.clientY);if(i!==this.hover){this.hover=i;this.request();}}});
+    c.addEventListener('pointerup',e=>{if(drag?.id===e.pointerId){if(!drag.moved&&e.button===0){const i=this.pick(e.clientX,e.clientY);if(i>=0)this.choose(i);}drag=null;c.style.cursor=this.locked?'pointer':'grab';}});
+    c.addEventListener('pointercancel',()=>{drag=null;c.style.cursor=this.locked?'pointer':'grab';});c.addEventListener('pointerleave',()=>{this.hover=-1;this.request();});
+    c.addEventListener('wheel',e=>{if(this.locked)return;e.preventDefault();this.zoom(e.deltaY*.012);},{passive:false});c.addEventListener('contextmenu',e=>e.preventDefault());
+  }
+  setLocked(value){
+    this.locked=value;
+    this.canvas.style.cursor=value?'pointer':'grab';
+    this.canvas.style.touchAction=value?'pan-y':'none';
   }
   zoom(delta){this.distance=Math.max(10,Math.min(22,this.distance+delta));this.request();}
   flip(){this.az+=Math.PI;this.flipped=!this.flipped;this.request();}
-  reset(){this.az=this.flipped?Math.PI:0;this.elev=.90;this.distance=14.8;this.request();}
+  reset(){this.az=this.flipped?Math.PI:0;this.elev=1.09;this.distance=14.8;this.request();}
   top(){this.elev=1.52;this.request();}
   update(data){Object.assign(this,data);this.request();}
   setTheme(id){this.theme=themeFor(id);this.request();}
@@ -91,6 +101,14 @@ export class Board3D{
     for(let i of this.targets){const x=i%8-3.5,z=(i>>3)-3.5;this.draw(this.board[i]?'ring':'disk',x,.061,z,this.board[i] ? .91 : .25,1,this.board[i] ? .91 : .25,0,rgb(theme.accent),.10,.86);}
     for(let i=0;i<64;i++){let p=this.board[i];if(!p)continue;const pose=frame?.poses.get(i),x=pose?.x??i%8-3.5,z=pose?.z??(i>>3)-3.5;this.draw('disk',x,.068,z,.66,1,.60,0,rgb('21180f'),0,.28);}
     if(frame?.capture&&frame.capture.progress>0){const {x,z,progress}=frame.capture,rad=.7+progress*1.4;this.draw('ring',x,.080,z,rad,1,rad,0,rgb(theme.accent),.25,(1-progress)*.85);}
+    // Leave a short trail along the path, including the rook when castling.
+    if(frame)for(const path of this.transition.paths){
+      const pose=frame.poses.get(path.to),x=path.from%8-3.5,z=(path.from>>3)-3.5;
+      for(let i=1;i<=6;i++){
+        const t=i/7,r=.24*t;
+        this.draw('disk',x+(pose.x-x)*t,.083,z+(pose.z-z)*t,r,1,r,0,rgb(theme.accent),.25,t*.8*(1-frame.elapsed/this.transition.duration));
+      }
+    }
     this.layer=2;
     for(let i=0;i<64;i++){
       let p=this.board[i];if(!p)continue;const pose=frame?.poses.get(i);this.drawPiece(pose?.piece||p,pose?.x??i%8-3.5,.07+(pose?.y||0),pose?.z??(i>>3)-3.5);
@@ -99,8 +117,8 @@ export class Board3D{
       const {x,z,piece,progress}=frame.capture;
       if(progress<.9)this.drawPiece(piece,x,.07+progress*.7,z,Math.max(.08,1-progress),1-progress);
       this.layer=3;
-      for(let i=0;i<10&&progress>0;i++){const a=i*Math.PI/5,r=.15+progress*.85;
-        this.draw('ball',x+Math.cos(a)*r,.14+Math.sin(progress*Math.PI)*(.4+(i%3)*.15),z+Math.sin(a)*r,.45,.45,.45,0,rgb(theme.accent),.4,1-progress);
+      for(let i=0;i<16&&progress>0;i++){const a=i*2.4,r=.12+progress*(.74+(i%4)*.22),size=(1-progress)*.8+.12;
+        this.draw('ball',x+Math.cos(a)*r,.14+Math.sin(progress*Math.PI)*(.65+(i%3)*.24),z+Math.sin(a)*r,size,size,size,0,rgb(i%2?theme.accent:'ffdb89'),.4,1-progress);
       }
     }
     if(this.software)this.paintSoftware();
@@ -110,6 +128,11 @@ export class Board3D{
     const k=p.toLowerCase(),white=p===p.toUpperCase(),theme=this.theme,tint=rgb(white?theme.white:theme.black),shine=white ? .23 : .39,rot=white?Math.PI:0;
     const draw=(mesh,dx,dy,dz,sx,sy,sz,r,col=tint,gloss=shine)=>this.draw(mesh,x+dx*size,y+dy*size,z+dz*size,sx*size,sy*size,sz*size,r,col,gloss,alpha);
     draw(k,0,0,0,1,1,1,rot);
+    if(k==='p'){
+      const brass=rgb(white?'b48039':'e2bd74');
+      draw('ring',0,.59,0,.41,2.1,.41,0,brass,.65);
+      draw('ring',0,.065,0,.65,1.4,.65,0,brass,.55);
+    }
     if(k==='n'){draw('horse',0,0,0,1,1,1,rot);for(let side of [-1,1])draw('ball',side*.145,1.14,white?-.10:.10,.17,.17,.17,0,rgb(white?'5d4933':'c3a56b'),.12);}
     if(k==='r')for(let j=0;j<6;j++){let a=j*Math.PI/3;draw('box',.22*Math.cos(a),1.13,.22*Math.sin(a),.13,.19,.16,-a);}
     if(k==='q')for(let j=0;j<8;j++){let a=j*Math.PI/4;draw('ball',.25*Math.cos(a),1.37,.25*Math.sin(a),.67,.65,.67,0);}
