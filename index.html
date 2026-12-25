@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#151918">
 <meta name="description" content="Play a beautifully crafted 3D chess game against a computer or a friend. Free, no downloads or accounts required.">
 <title>Ivory &amp; Obsidian | 3D Chess</title>
-<link rel="stylesheet" href="./style.css?v=4">
+<link rel="stylesheet" href="./style.css?v=5">
 </head>
 <body>
 <header class="header">
@@ -31,10 +31,6 @@
       <div class="replay-progress"><span id="replayPosition">0 / 0</span><input id="replaySlider" type="range" min="0" max="0" value="0" aria-label="Replay move position"></div>
       <div class="replay-buttons"><button id="replayFirst" aria-label="First position" title="First position">|‹</button><button id="replayPrev" aria-label="Previous move" title="Previous move">‹</button><button id="replayPlay" aria-label="Play replay" title="Play replay">▶ Play</button><button id="replayNext" aria-label="Next move" title="Next move">›</button><button id="replayLast" aria-label="Last position" title="Last position">›|</button></div>
     </section>
-    <div id="mateActions" role="group" aria-label="Checkmate options" hidden>
-      <button type="button" class="secondary" id="mateReplay">Replay</button>
-      <button type="button" class="primary" id="mateNew">New game</button>
-    </div>
     <p class="hint" id="boardHint">Select a piece, then a highlighted square. Drag the board to orbit; use the scroll wheel or +/− to zoom.</p>
   </section>
   <aside class="side">
@@ -74,8 +70,18 @@
   <p class="dialog-note">Save a snapshot, resume from it, or replay its moves. Clearing browser data removes saved matches.</p>
   <div id="savedMatches" class="saved-matches"></div>
 </dialog>
+<dialog id="mateDialog" aria-labelledby="mateTitle" aria-describedby="mateWinner">
+  <button id="mateClose" type="button" aria-label="Close and inspect board">×</button>
+  <div class="mate-crown" aria-hidden="true">♚</div>
+  <h2 id="mateTitle">Checkmate</h2>
+  <p id="mateWinner"></p>
+  <div id="mateActions">
+    <button type="button" class="secondary" id="mateReplay">Replay</button>
+    <button type="button" class="primary" id="mateNew">New game</button>
+  </div>
+</dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript>JavaScript is required to play this chess game.</noscript>
-<script type="module" src="./main.js?v=4"></script>
+<script type="module" src="./main.js?v=5"></script>
 </body>
 </html>

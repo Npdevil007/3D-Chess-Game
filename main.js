@@ -62,6 +62,11 @@ function afterMove(){
   persistActive();
   scheduleAI(false,reduced()?0:(entry.captured?CAPTURE_MS:MOVE_MS));
   render(entry);
+  const result=match.result();
+  if(result.reason==='Checkmate'){
+    $('mateWinner').textContent=sideName(result.winner)+' wins';
+    $('mateDialog').showModal();
+  }
 }
 function openPromotion(){
   const isWhite=liveGame().state.turn==='w';$('promotionChoices').replaceChildren();
@@ -89,8 +94,6 @@ function render(entry=null){
   const mate=result.reason==='Checkmate';
   const banner=$('boardStatus');
   banner.classList.toggle('mate',mate);
-  $("mateActions").hidden=!mate||!!review;
-  $("boardHint").hidden=mate&&!review;
   banner.textContent=mate?'Checkmate · '+sideName(result.winner)+' wins':'THE BOARD';
   $('boardHint').textContent=result.over
     ? (review?'Final position. Step back to review the moves.':'Game over. Review the moves or start a new game.')
@@ -251,13 +254,15 @@ function updatePlaybackUI(){
 }
 function closeReplay(continueLive=true){
   if(!review)return;stopReplay();const wasPaused=review.wasPaused,oldFlip=review.oldFlip;review=null;cancelVisuals();selected=-1;orient(oldFlip,true);
-  if(continueLive){if(!wasPaused&&!match.result().over)match.start();persistActive();scheduleAI(false);render();}
+  if(continueLive){if(!wasPaused)match.start();persistActive();scheduleAI(false);render();}
 }
 $('reviewCurrent').onclick=()=>{if(match.game.history.length)beginReplay(match.record('Current match'));};
 $('exitReplay').onclick=()=>closeReplay();$('replayFirst').onclick=()=>{stopReplay();seek(0);};$('replayPrev').onclick=()=>{stopReplay();seek(review.ply-1);};$('replayNext').onclick=()=>{stopReplay();seek(review.ply+1,true);};$('replayLast').onclick=()=>{stopReplay();seek(review.record.moves.length);};
 $('replaySlider').oninput=e=>{stopReplay();seek(Number(e.target.value));};
-$('mateNew').onclick=openSetup;
+$('mateClose').onclick=()=>$('mateDialog').close();
+$('mateNew').onclick=()=>{$('mateDialog').close();openSetup();};
 $('mateReplay').onclick=()=>{
+  $('mateDialog').close();
   beginReplay(match.record('Current match'));
   if(review){toggleReplay();$('replayPlay').focus({preventScroll:true});}
 };

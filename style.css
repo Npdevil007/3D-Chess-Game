@@ -43,3 +43,14 @@ input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.time-inp
   letter-spacing: normal;
 }
 #mateActions { display: flex; justify-content: center; gap: 12px; margin-top: 12px; }
+#mateDialog { margin: auto; text-align: center; width: min(360px, 90vw); border-color: #c7ab71; }
+#mateDialog::backdrop { backdrop-filter: blur(2px); background: #080c0899; }
+#mateClose { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; background: transparent; color: inherit; font-size: 24px; }
+.mate-crown { color: #f8df9e; font-size: 48px; }
+#mateTitle { font: 36px Georgia, serif; margin: 0; }
+#mateWinner { margin: 8px 0 22px; color: #f8df9e; font-size: 18px; }
+#mateActions button { flex: 1; min-height: 44px; font-size: 14px; }
+@media (prefers-reduced-motion: no-preference) {
+  #mateDialog[open] { animation: mate-in .24s ease-out; }
+  @keyframes mate-in { from { opacity: 0; transform: translateY(12px) scale(.94); } }
+}
