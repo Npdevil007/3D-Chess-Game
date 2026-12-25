@@ -89,6 +89,8 @@ function render(entry=null){
   const mate=result.reason==='Checkmate';
   const banner=$('boardStatus');
   banner.classList.toggle('mate',mate);
+  $("mateActions").hidden=!mate||!!review;
+  $("boardHint").hidden=mate&&!review;
   banner.textContent=mate?'Checkmate · '+sideName(result.winner)+' wins':'THE BOARD';
   $('boardHint').textContent=result.over
     ? (review?'Final position. Step back to review the moves.':'Game over. Review the moves or start a new game.')
@@ -254,7 +256,13 @@ function closeReplay(continueLive=true){
 $('reviewCurrent').onclick=()=>{if(match.game.history.length)beginReplay(match.record('Current match'));};
 $('exitReplay').onclick=()=>closeReplay();$('replayFirst').onclick=()=>{stopReplay();seek(0);};$('replayPrev').onclick=()=>{stopReplay();seek(review.ply-1);};$('replayNext').onclick=()=>{stopReplay();seek(review.ply+1,true);};$('replayLast').onclick=()=>{stopReplay();seek(review.record.moves.length);};
 $('replaySlider').oninput=e=>{stopReplay();seek(Number(e.target.value));};
-$('replayPlay').onclick=()=>{
+$('mateNew').onclick=openSetup;
+$('mateReplay').onclick=()=>{
+  beginReplay(match.record('Current match'));
+  if(review){toggleReplay();$('replayPlay').focus({preventScroll:true});}
+};
+$('replayPlay').onclick=toggleReplay;
+function toggleReplay(){
   if(!review)return;if(replayTimer){stopReplay();return;}if(review.ply===review.record.moves.length)seek(0);
   replayTimer=setInterval(()=>seek(review.ply+1,true),850);updatePlaybackUI();
 };
