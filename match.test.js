@@ -37,3 +37,23 @@ test('clock display, bare king timeout and timeout record',()=>{
   let now=0;const m=new Match({minutes:1},()=>now);m.start();now=60000;m.tick();
   assert.equal(restoreMatch(m.record(),()=>now).result().winner,'b');
 });
+
+for(const [winner,line] of [
+  ['b','f2f3 e7e5 g2g4 d8h4'],
+  ['w','e2e4 e7e5 f1c4 b8c6 d1h5 g8f6 h5f7']
+]){
+  test(winner+' checkmate stops play and survives save and replay',()=>{
+    const m=new Match({mode:'local',minutes:3},()=>0);
+    m.start();
+    for(const step of line.split(' '))assert.ok(move(m,step));
+    const result={over:true,winner,reason:'Checkmate'};
+    assert.deepEqual(m.result(),result);
+    assert.equal(m.clock.running,null);
+    assert.equal(move(m,winner==='w'?'a7a6':'a2a3'),false);
+    const record=m.record();
+    assert.deepEqual(restoreMatch(record).result(),result);
+    assert.deepEqual(replayPosition(record,record.moves.length).result,result);
+    m.undo();
+    assert.equal(m.result().over,false);
+  });
+}

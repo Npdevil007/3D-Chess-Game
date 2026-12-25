@@ -86,6 +86,13 @@ function scheduleAI(update=true,delay=0){
 }
 function render(entry=null){
   const g=displayedGame(),s=g.state,result=displayedResult(),settings=displayedSettings(),targets=!review&&!match.paused&&!result.over&&selected>=0?[...new Set(g.moves().filter(m=>m.from===selected).map(m=>m.to))]:[],lastMove=g.history.at(-1)?.m,last=lastMove?[lastMove.from,lastMove.to]:[],check=result.check||result.reason==='Checkmate'?s.board.indexOf(s.turn==='w'?'K':'k'):-1;
+  const mate=result.reason==='Checkmate';
+  const banner=$('boardStatus');
+  banner.classList.toggle('mate',mate);
+  banner.textContent=mate?'Checkmate · '+sideName(result.winner)+' wins':'THE BOARD';
+  $('boardHint').textContent=result.over
+    ? (review?'Final position. Step back to review the moves.':'Game over. Review the moves or start a new game.')
+    : flat?'Choose a piece, then a highlighted square. Use Tab and Enter to play with a keyboard.':'Select a piece, then a highlighted square. Drag the board to orbit; use the scroll wheel or +/− to zoom.';
   renderer?.update({board:s.board,selected:review?-1:selected,targets,last,check});
   if(entry&&!flat&&!reduced())renderer?.animate(entry);
   if(flat)renderFlat(g,targets,last,check,entry);
@@ -153,7 +160,6 @@ function animateFlat(entry,board){
 function setFlat(value){
   flat=value;flatBoard.hidden=!flat;$('boardCanvas').hidden=flat;$('labels').hidden=flat;$('viewToggle').textContent=flat?'3D view':'2D view';$('viewToggle').setAttribute('aria-pressed',String(flat));
   for(let key of ['topView','zoomOut','zoomIn','resetView'])$(key).disabled=flat;
-  $('boardHint').textContent=flat?'Choose a piece, then a highlighted square. Use Tab and Enter to play with a keyboard.':'Select a piece, then a highlighted square. Drag the board to orbit; use the scroll wheel or +/− to zoom.';
   cancelVisuals();render();if(!flat)renderer?.request();
 }
 function orient(wantFlip,reset=false){
