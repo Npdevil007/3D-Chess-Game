@@ -1,4 +1,4 @@
-# Ivory & Obsidian · 3D Chess
+# 3D Chess
 
 An original, lightweight browser chess game with procedural 3D chess pieces with WebGL or software rendering, an orbit camera, a keyboard-accessible 2D view, and a dependency-free chess engine.
 

@@ -9,7 +9,7 @@ import {MOVE_MS,CAPTURE_MS} from './animation.js';
 const $=id=>document.getElementById(id);
 const icons={p:'♟',r:'♜',n:'♞',b:'♝',q:'♛',k:'♚',P:'♙',R:'♖',N:'♘',B:'♗',Q:'♕',K:'♔'};
 const names={p:'pawn',r:'rook',n:'knight',b:'bishop',q:'queen',k:'king'};
-const sideName=s=>s==='w'?'White':'Black',levelName={easy:'Beginner',medium:'Medium',hard:'Hard'};
+const sideName=s=>s==='w'?'White':'Black',levelName={easy:'Beginner',medium:'Intermediate',hard:'Pro'};
 const reduced=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches||false;
 let storage;try{storage=window.localStorage;}catch{storage=null;}
 const playSound=boardSound($('sound'),loadSaved(storage,'chess.sound',true),on=>writeSaved(storage,'chess.sound',on));
@@ -34,7 +34,12 @@ let saved=loadSaved(storage,KEYS.archive,[]);saved=Array.isArray(saved)?saved.fi
 let match=new Match(DEFAULT_SETTINGS),review=null,selected=-1,renderer=null,flat=false,flipped=false,pending=null,worker=null,thinking=false,token=0,aiDelay=null,toastTimer,inputLockedUntil=0,replayTimer=null;
 let themeId=loadSaved(storage,KEYS.theme,'classic');if(!Object.hasOwn(THEMES,themeId))themeId='classic';
 const setup=$('setupDialog'),promotion=$('promotionDialog'),flatBoard=$('flatBoard'),archive=$('archiveDialog');
-try{const record=loadSaved(storage,KEYS.active,null);if(record)match=restoreMatch(record);else match.start();}catch{match=new Match();match.start();}
+let hasGame=false;
+const historyKey='chess.completed';
+let completed=loadSaved(storage,historyKey,[]);
+if(!Array.isArray(completed))completed=[];
+completed=completed.filter(r=>r?.version===1).slice(0,30);
+try{const record=loadSaved(storage,KEYS.active,null);if(record){match=restoreMatch(record);hasGame=true;}else match.start();}catch{match=new Match();match.start();}
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2900);}
 function liveGame(){return match.game;}
 function displayedGame(){return review?review.position.game:match.game;}
@@ -42,11 +47,19 @@ function displayedSettings(){return review?review.full.settings:match.settings;}
 function displayedResult(){return review?review.position.result:match.result();}
 function timeSummary(settings){return settings.minutes?settings.minutes+' min + '+settings.increment+' sec':'Untimed';}
 function turnIsHuman(){return match.settings.mode==='local'||match.game.state.turn===match.settings.human;}
-function persistActive(){return writeSaved(storage,KEYS.active,match.record());}
+function persistActive(finished=false){
+  if(!hasGame)return;
+  const record=match.record();
+  if(finished&&match.result().over&&!completed.some(r=>r.created===record.created)){
+    completed=[{...record,name:match.result().reason},...completed].slice(0,30);
+    writeSaved(storage,historyKey,completed);
+  }
+  return writeSaved(storage,KEYS.active,record);
+}
 function safeStop(){token++;thinking=false;clearTimeout(aiDelay);aiDelay=null;worker?.terminate();worker=null;}
 function cancelVisuals(){renderer?.cancelAnimation();inputLockedUntil=0;}
 function closePromotion(){pending=null;if(promotion.open)promotion.close();}
-function expire(){safeStop();closePromotion();selected=-1;cancelVisuals();persistActive();render();}
+function expire(){safeStop();closePromotion();selected=-1;cancelVisuals();persistActive(true);render();}
 function tick(){
   if(review){renderClocks();return;}
   match.tick();if(match.flag&&(thinking||pending||$('gameResult').textContent!=='Game over')){expire();return;}
@@ -78,7 +91,7 @@ function commit(from,to,choice='q'){
 function afterMove(){
   const entry=liveGame().history.at(-1);selected=-1;pending=null;
   inputLockedUntil=reduced()?0:performance.now()+MOVE_MS;
-  persistActive();
+  persistActive(true);
   scheduleAI(false,reduced()?0:(entry.captured?CAPTURE_MS:MOVE_MS));
   render(entry);
   const result=match.result();
@@ -105,7 +118,7 @@ function askFinish(action){
     safeStop();
     cancelVisuals();
     selected=-1;
-    persistActive();
+    persistActive(true);
     render();
     showResult(match.result());
   };
@@ -247,6 +260,7 @@ $('newGame').onclick=openSetup;$('settings').onclick=openSetup;$('closeSetup').o
 $('setupForm').onsubmit=e=>{
   e.preventDefault();safeStop();cancelVisuals();closePromotion();
   const choice=$('timeControl').value,minutes=choice==='custom'?Number($('customMinutes').value):Number(choice),human=$('humanSide').value;
+  showBoard();hasGame=true;
   match=new Match({mode:$('mode').value,level:$('difficulty').value,human:human==='random'?(Math.random()<.5?'w':'b'):human,minutes,increment:minutes?Number($('increment').value):0});
   selected=-1;match.start();orient(match.settings.mode==='computer'&&match.settings.human==='b',true);setup.close();persistActive();scheduleAI(false);render();
 };
@@ -261,16 +275,30 @@ $('undo').onclick=()=>{
 function describeRecord(record,loaded){const result=loaded.result(),setting=loaded.settings,date=new Date(record.updated);return (setting.mode==='computer'?'Computer · '+levelName[setting.level]:'Local multiplayer')+' · '+timeSummary(setting)+' · '+record.moves.length+' moves · '+(result.over?(result.abandoned?'Game ended':result.winner?sideName(result.winner)+' won':'Draw'):'In progress')+' · '+(Number.isNaN(date.getTime())?'Saved':date.toLocaleDateString());}
 function archiveList(){
   const list=$('savedMatches');list.replaceChildren();$('savedCount').textContent=saved.length+' saved';
-  if(!saved.length){const p=document.createElement('div');p.className='archive-empty';p.textContent='No saved matches yet.';list.append(p);return;}
-  for(const record of saved){
+  if(!saved.length&&!completed.length){const p=document.createElement('div');p.className='archive-empty';p.textContent='Finish or save a game to see it here.';list.append(p);return;}
+  for(const record of [...completed,...saved]){
+    const automatic=completed.includes(record);
     let loaded;try{loaded=restoreMatch(record);}catch{loaded=null;}
     const card=document.createElement('article');card.className='saved-match';const title=document.createElement('strong');title.textContent=record.name||'Saved match';card.append(title);
     const detail=document.createElement('p');detail.className='details';detail.textContent=loaded?describeRecord(record,loaded):'This saved record is damaged.';card.append(detail);
     const actions=document.createElement('div');actions.className='saved-match-actions';
     const button=(label,fn,disabled=false)=>{const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=label;b.disabled=disabled;b.onclick=fn;actions.append(b);return b;};
-    button('Open match',()=>{if(!loaded)return;if(!confirm('Replace the current match with this saved snapshot?'))return;closeReplay(false);safeStop();cancelVisuals();closePromotion();match=loaded;selected=-1;orient(match.settings.mode==='computer'&&match.settings.human==='b',true);archive.close();persistActive();render();},!loaded||!!review);
-    button('Replay',()=>{if(loaded){archive.close();beginReplay(record);}},!loaded);
-    const remove=button('Remove',()=>{if(!confirm('Remove this saved match from this device?'))return;const next=saved.filter(r=>r.id!==record.id);if(writeSaved(storage,KEYS.archive,next)){saved=next;archiveList();}else toast('Cannot update browser storage.');});remove.classList.add('remove');
+    if(!automatic)button('Open match',()=>{if(!loaded)return;if(!confirm('Replace the current match with this saved snapshot?'))return;closeReplay(false);safeStop();cancelVisuals();closePromotion();showBoard();hasGame=true;match=loaded;selected=-1;orient(match.settings.mode==='computer'&&match.settings.human==='b',true);archive.close();persistActive();render();},!loaded||!!review);
+    button('Replay',()=>{
+      if(!loaded)return;
+      const fromHome=!home.hidden;
+      archive.close();
+      showBoard();
+      beginReplay(record);
+      review.fromHome=fromHome;
+      toggleReplay();
+    },!loaded||!record.moves?.length);
+    const remove=button('Remove',()=>{if(!confirm('Remove this saved match from this device?'))return;const next=(automatic?completed:saved).filter(r=>r!==record);
+      if(writeSaved(storage,automatic?historyKey:KEYS.archive,next)){
+        if(automatic){completed=next;}
+        else saved=next;
+        archiveList();
+      }else toast('Cannot update browser storage.');});remove.classList.add('remove');
     card.append(actions);list.append(card);
   }
 }
@@ -306,7 +334,7 @@ function closeReplay(continueLive=true){
   if(continueLive){if(!wasPaused)match.start();persistActive();scheduleAI(false);render();}
 }
 $('reviewCurrent').onclick=()=>{if(match.game.history.length)beginReplay(match.record('Current match'));};
-$('exitReplay').onclick=()=>closeReplay();$('replayFirst').onclick=()=>{stopReplay();seek(0);};$('replayPrev').onclick=()=>{stopReplay();seek(review.ply-1);};$('replayNext').onclick=()=>{stopReplay();seek(review.ply+1,true);};$('replayLast').onclick=()=>{stopReplay();seek(review.record.moves.length);};
+$('exitReplay').onclick=()=>review?.fromHome?goHome():closeReplay();$('replayFirst').onclick=()=>{stopReplay();seek(0);};$('replayPrev').onclick=()=>{stopReplay();seek(review.ply-1);};$('replayNext').onclick=()=>{stopReplay();seek(review.ply+1,true);};$('replayLast').onclick=()=>{stopReplay();seek(review.record.moves.length);};
 $('replaySlider').oninput=e=>{stopReplay();seek(Number(e.target.value));};
 $('mateClose').onclick=()=>$('mateDialog').close();
 $('mateNew').onclick=()=>{$('mateDialog').close();openSetup();};
@@ -323,10 +351,91 @@ function toggleReplay(){
 function pgn(){
   const g=review?review.full.game:liveGame(),result=review?review.full.result():match.result(),settings=displayedSettings(),end=result.over&&!result.abandoned?(result.winner==='w'?'1-0':result.winner==='b'?'0-1':'1/2-1/2'):'*',moves=[];
   for(let i=0;i<g.history.length;i++){if(i%2===0)moves.push((i/2+1)+'.');moves.push(g.history[i].san);}
-  return '[Event "Ivory & Obsidian"]\n[Site "Browser"]\n[Date "'+new Date(review?review.full.created:match.created).toISOString().slice(0,10).replaceAll('-','.')+'"]\n[Round "1"]\n[White "'+(settings.mode==='computer'&&settings.human==='b'?'Computer':'Player')+'"]\n[Black "'+(settings.mode==='computer'&&settings.human==='w'?'Computer':'Player')+'"]\n[Result "'+end+'"]\n\n'+moves.join(' ')+' '+end;
+  return '[Event "3D Chess"]\n[Site "Browser"]\n[Date "'+new Date(review?review.full.created:match.created).toISOString().slice(0,10).replaceAll('-','.')+'"]\n[Round "1"]\n[White "'+(settings.mode==='computer'&&settings.human==='b'?'Computer':'Player')+'"]\n[Black "'+(settings.mode==='computer'&&settings.human==='w'?'Computer':'Player')+'"]\n[Result "'+end+'"]\n\n'+moves.join(' ')+' '+end;
 }
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(pgn());toast('PGN copied.');}catch{const t=document.createElement('textarea');t.value=pgn();document.body.append(t);t.select();let ok=document.execCommand('copy');t.remove();toast(ok?'PGN copied.':'Clipboard unavailable.');}};
 setInterval(tick,200);
 window.addEventListener('pagehide',()=>persistActive());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')persistActive();else tick();});
-scheduleAI(false);render();
+const home=$('home'),levels=$('levels');
+let preferred=loadSaved(storage,'chess.level','medium');
+if(!Object.hasOwn(levelName,preferred))preferred='medium';
+function updateLevel(){
+  $('changeLevel').textContent=levelName[preferred]+' · Change level';
+  $('levelSummaryHome').textContent=levelName[preferred]+' opponent';
+  for(const button of levels.querySelectorAll('[data-level]')){
+    button.setAttribute('aria-pressed',String(button.dataset.level===preferred));
+    button.onclick=()=>{
+      preferred=button.dataset.level;
+      writeSaved(storage,'chess.level',preferred);
+      updateLevel();
+      levels.close();
+    };
+  }
+}
+function showBoard(){
+  home.hidden=true;
+  $('boardNav').hidden=$('play').hidden=false;
+  window.scrollTo(0,0);
+  renderer?.request();
+}
+function goHome(){
+  if(review)closeReplay(false);
+  safeStop();
+  cancelVisuals();
+  selected=-1;
+  match.pause();
+  if(hasGame)persistActive(!!match.flag&&!home.hidden);
+  $('boardNav').hidden=$('play').hidden=true;
+  home.hidden=false;
+  $('continueGame').hidden=!hasGame||match.result().over;
+  updateLevel();
+  window.scrollTo(0,0);
+}
+$('goHome').onclick=goHome;
+$('continueGame').onclick=()=>{showBoard();$('resumeClock').onclick();};
+$('changeLevel').onclick=()=>levels.showModal();
+function chooseOpponent(mode){
+  openSetup();
+  $('mode').value=mode;
+  $('mode').onchange();
+  $('difficulty').value=preferred;
+}
+$('computerGame').onclick=()=>chooseOpponent('computer');
+$('partnerGame').onclick=()=>chooseOpponent('local');
+$('historyGame').onclick=()=>{
+  openArchive();
+  $('saveForm').hidden=!hasGame;
+};
+const lessons=[
+  ['Your first move','♙ → e4','White moves first. Tap the pawn in front of your king on e2, then tap the highlighted e4 square. Black moves next. Use 2D view for a straight overhead board.'],
+  ['Pawns and captures','♙ ♟','A pawn moves forward one empty square, or two from its starting square if both are clear. It captures one square diagonally forward. Reach the far end to promote it.'],
+  ['Straight and diagonal','♖ ♗ ♕','Rooks travel along rows and columns. Bishops travel diagonally. Queens do both. Stop before a friendly piece or land on an opponent’s piece to capture it.'],
+  ['Jump with a knight','♘','Move two squares in one direction and one to the side. Knights can jump over pieces. After e4 and …e5, try moving the knight from g1 to f3 to attack Black’s pawn.'],
+  ['Protect your king','♔ ♚','Kings move one square in any direction, never into danger. In check, move the king, capture the attacker or block the attack. Checkmate means no legal escape. With no legal move and no check, the game is a draw.'],
+  ['Try a game','♟ ♞ ♝','Start with a center pawn, bring out your knights and bishops, and look for threats before each move. Try an untimed game as White against the Beginner computer.']
+];
+let step=0;
+function teach(){
+  const [title,symbol,text]=lessons[step];
+  $('step').textContent='LESSON '+(step+1)+' / '+lessons.length;
+  $('lessonTitle').textContent=title;
+  $('diagram').textContent=symbol;
+  $('instruction').textContent=text;
+  $('backStep').disabled=step===0;
+  $('nextStep').textContent=step===lessons.length-1?'Practice':'Next';
+}
+$('learn').onclick=()=>{step=0;teach();$('lesson').showModal();};
+$('leaveLesson').onclick=()=>$('lesson').close();
+$('backStep').onclick=()=>{step--;teach();};
+$('nextStep').onclick=()=>{
+  if(step<lessons.length-1){step++;teach();return;}
+  $('lesson').close();
+  chooseOpponent('computer');
+  $('difficulty').value='easy';
+  $('humanSide').value='w';
+  $('timeControl').value='0';
+  updateTimeInputs();
+};
+goHome();
+levels.showModal();

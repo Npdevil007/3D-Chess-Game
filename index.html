@@ -5,15 +5,42 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#151918">
 <meta name="description" content="Play a beautifully crafted 3D chess game against a computer or a friend. Free, no downloads or accounts required.">
-<title>Ivory &amp; Obsidian | 3D Chess</title>
-<link rel="stylesheet" href="./style.css?v=7">
+<title>3D Chess</title>
+<link rel="stylesheet" href="./style.css?v=9">
 </head>
 <body>
 <header class="header">
-  <div class="brand"><div class="brand-mark" aria-hidden="true">♞</div><div><div class="brand-name">IVORY <span>&amp;</span> OBSIDIAN</div><div class="brand-sub">3D CHESS</div></div></div>
-  <button class="primary" id="newGame">New game <span aria-hidden="true">↗</span></button>
+  <div class="brand"><div class="brand-mark" aria-hidden="true">♞</div><div class="brand-name">3D Chess</div></div>
+  <div id="boardNav" hidden><button id="goHome" class="secondary">Home</button><button class="primary" id="newGame">New game <span aria-hidden="true">↗</span></button></div>
 </header>
-<main class="layout">
+<main id="home">
+  <section class="welcome">
+    <h1>New game</h1>
+    <button class="secondary" id="changeLevel">Choose level</button>
+  </section>
+  <button class="primary wide" id="continueGame" hidden>Resume game</button>
+  <div class="choices">
+    <button id="computerGame"><span aria-hidden="true">♞</span>Play with computer<small id="levelSummaryHome"></small></button>
+    <button id="partnerGame"><span aria-hidden="true">♟︎♙</span>Play with partner<small>Take turns on this device</small></button>
+    <button id="historyGame"><span aria-hidden="true">↶</span>History<small>Results, replays and saves</small></button>
+    <button id="learn"><span aria-hidden="true">♔</span>Tutorial<small>Learn your first moves</small></button>
+  </div>
+</main>
+<dialog id="levels" aria-labelledby="levelTitle">
+  <div class="eyebrow">PLAYER LEVEL</div>
+  <h2 id="levelTitle">Choose your level</h2>
+  <p class="dialog-note">Set the computer’s strength for new games. You can change it anytime.</p>
+  <button data-level="easy"><span aria-hidden="true">♟︎</span>Beginner</button>
+  <button data-level="medium"><span aria-hidden="true">♜</span>Intermediate</button>
+  <button data-level="hard"><span aria-hidden="true">♛</span>Pro</button>
+</dialog>
+<dialog id="lesson" aria-labelledby="lessonTitle">
+  <div class="dialog-head"><div><div class="eyebrow" id="step"></div><h2 id="lessonTitle"></h2></div><button class="close" id="leaveLesson" aria-label="Close tutorial">×</button></div>
+  <div id="diagram" aria-hidden="true"></div>
+  <p id="instruction" aria-live="polite"></p>
+  <div class="game-actions"><button class="secondary" id="backStep">Back</button><button class="primary" id="nextStep">Next</button></div>
+</dialog>
+<main class="layout" id="play" hidden>
   <section class="game-area" aria-label="Chess game">
     <div class="player" id="blackPlayer"><div class="avatar black" aria-hidden="true">♚</div><div class="player-info"><strong id="blackName">Computer</strong><span id="blackSubtitle">Black · Medium</span></div><div id="blackCaptured" class="captured" aria-label="Captured white pieces"></div><time id="blackClock" class="clock-face" aria-label="Black clock">∞</time><span class="turn-dot" aria-hidden="true"></span></div>
     <div class="board-stage" id="stage">
@@ -66,7 +93,7 @@
   <form id="setupForm">
     <div class="dialog-head"><div><div class="eyebrow">NEW MATCH</div><h2>Set up your game</h2></div><button class="close" type="button" id="closeSetup" aria-label="Close">×</button></div>
     <label for="mode">Opponent</label><select id="mode"><option value="computer">Computer</option><option value="local">Friend on this device</option></select>
-    <div id="computerConfig"><label for="difficulty">Difficulty</label><select id="difficulty"><option value="easy">Beginner</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select><label for="humanSide">Your color</label><select id="humanSide"><option value="w">White</option><option value="b">Black</option><option value="random">Random</option></select></div>
+    <div id="computerConfig"><label for="difficulty">Difficulty</label><select id="difficulty"><option value="easy">Beginner</option><option value="medium" selected>Intermediate</option><option value="hard">Pro</option></select><label for="humanSide">Your color</label><select id="humanSide"><option value="w">White</option><option value="b">Black</option><option value="random">Random</option></select></div>
     <label for="timeControl">Time control</label><select id="timeControl"><option value="0">Untimed</option><option value="1">1 minute</option><option value="3">3 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="custom">Custom</option></select>
     <div id="timeInputs" class="time-inputs" hidden><div id="customTime" hidden><label for="customMinutes">Minutes per side</label><input id="customMinutes" required type="number" min="1" max="180" step="1" value="10" inputmode="numeric"></div><div><label for="increment">Increment (seconds)</label><input id="increment" required type="number" min="0" max="60" step="1" value="0" inputmode="numeric"></div></div>
     <p class="dialog-note">Starting a new game replaces the current match. Save it first if you want to keep it.</p>
@@ -75,9 +102,9 @@
 </dialog>
 <dialog id="promotionDialog"><div class="dialog-head"><div><div class="eyebrow">PAWN PROMOTION</div><h2>Choose a piece</h2></div></div><div id="promotionChoices" class="promotion-choices"></div></dialog>
 <dialog id="archiveDialog" class="archive-dialog">
-  <div class="dialog-head"><div><div class="eyebrow">LOCAL STORAGE</div><h2>Saved matches</h2></div><button id="closeArchive" class="close" type="button" aria-label="Close saved matches">×</button></div>
+  <div class="dialog-head"><div><div class="eyebrow">LOCAL STORAGE</div><h2>History &amp; saves</h2></div><button id="closeArchive" class="close" type="button" aria-label="Close saved matches">×</button></div>
   <form id="saveForm" class="save-form"><label for="matchName">Save current match</label><div class="save-row"><input id="matchName" maxlength="60" type="text" placeholder="Match name" required><button class="primary" type="submit">Save</button></div></form>
-  <p class="dialog-note">Save a snapshot, resume from it, or replay its moves. Clearing browser data removes saved matches.</p>
+  <p class="dialog-note">Your last 30 finished games and manual saves are stored on this device. Clearing browser data removes them.</p>
   <div id="savedMatches" class="saved-matches"></div>
 </dialog>
 <dialog id="finishDialog" aria-labelledby="finishTitle" aria-describedby="finishNote">
@@ -100,6 +127,6 @@
 </dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript>JavaScript is required to play this chess game.</noscript>
-<script type="module" src="./main.js?v=8"></script>
+<script type="module" src="./main.js?v=9"></script>
 </body>
 </html>
