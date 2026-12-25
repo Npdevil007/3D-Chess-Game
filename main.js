@@ -12,6 +12,20 @@ const names={p:'pawn',r:'rook',n:'knight',b:'bishop',q:'queen',k:'king'};
 const sideName=s=>s==='w'?'White':'Black',levelName={easy:'Beginner',medium:'Intermediate',hard:'Pro'};
 const reduced=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches||false;
 let storage;try{storage=window.localStorage;}catch{storage=null;}
+const appearance=$('appearance');
+function setAppearance(mode){
+  const light=mode==='light';
+  document.documentElement.dataset.mode=light?'light':'dark';
+  document.querySelector('meta[name="theme-color"]').content=light?'#f6f5f0':'#131716';
+  appearance.title='Switch to '+(light?'dark':'light')+' mode';
+  appearance.setAttribute('aria-label',appearance.title);
+}
+setAppearance(loadSaved(storage,'chess.appearance',matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'));
+appearance.onclick=()=>{
+  const mode=document.documentElement.dataset.mode==='light'?'dark':'light';
+  setAppearance(mode);
+  writeSaved(storage,'chess.appearance',mode);
+};
 const playSound=boardSound($('sound'),loadSaved(storage,'chess.sound',true),on=>writeSaved(storage,'chess.sound',on));
 let locked=loadSaved(storage,'chess.cameraLocked',false);
 function updateControls(){
@@ -361,8 +375,8 @@ const home=$('home'),levels=$('levels');
 let preferred=loadSaved(storage,'chess.level','medium');
 if(!Object.hasOwn(levelName,preferred))preferred='medium';
 function updateLevel(){
-  $('changeLevel').textContent=levelName[preferred]+' · Change level';
-  $('levelSummaryHome').textContent=levelName[preferred]+' opponent';
+  $('changeLevel').textContent=levelName[preferred]+' ▾';
+  $('levelSummaryHome').textContent='Single player';
   for(const button of levels.querySelectorAll('[data-level]')){
     button.setAttribute('aria-pressed',String(button.dataset.level===preferred));
     button.onclick=()=>{

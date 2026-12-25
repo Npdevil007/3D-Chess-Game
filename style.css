@@ -80,15 +80,6 @@ input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.time-inp
   .view-controls button { width: min(32px, 11vw); }
 }
 
-#home { max-width: 810px; margin: 4vh auto; padding: 0 18px; }
-.welcome { position: relative; overflow: hidden; padding: clamp(22px,5vw,48px); border-radius: 20px; background: linear-gradient(115deg,#26382f,#435340); }
-.welcome::after { content: '♞'; position: absolute; right: 4%; bottom: -0.22em; font: clamp(138px,28vw,260px)/1 Georgia,serif; color: #ead7a9; text-shadow: 0 14px 24px #10181088; pointer-events: none; }
-.welcome h1 { margin: 10px 0 21px; font: clamp(32px,7vw,62px)/1.1 Georgia,serif; }
-#continueGame { margin-top: 14px; }
-.choices { display: grid; grid-template-columns: repeat(2,1fr); gap: 12px; margin-top: 14px; }
-.choices button, #levels button { text-align: left; padding: clamp(12px,3vw,24px); border: 1px solid #485348; border-radius: 14px; background: #212a24; box-shadow: 0 8px 20px #0003; font: 500 clamp(18px,3vw,24px) Georgia,serif; }
-.choices span { display: block; margin-bottom: 10px; font-size: 32px; color: var(--accent); }
-.choices small { display: block; margin-top: 7px; font: 13px/1.45 system-ui; color: #c0c9bd; }
 #levels { box-shadow: 0 26px 70px #000c; border-color: var(--accent); }
 #levels h2 { font: 30px Georgia,serif; margin: 9px 0; }
 #levels button { width: 100%; padding: 13px; margin-top: 9px; font-size: 20px; }
@@ -104,3 +95,43 @@ input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.time-inp
 @media(max-width:480px){ #boardNav button { padding: 8px; font-size: 12px; } }
 .brand { padding: 0; border: none; border-radius: 10px; min-height: 44px; background: transparent; }
 .brand:hover, .brand:focus-visible { color: var(--accent); }
+
+/* Center the menu between the header and footer. */
+body { display:flex; flex-direction:column; background:var(--bg); min-height:100svh; }
+.header, footer, .layout { width:100%; margin:0 auto; }
+.header { border-color:var(--border); gap:10px; padding-block:14px; }
+.brand { margin-right:auto; }
+#appearance { flex:none; width:42px; height:42px; display:grid; place-items:center; background:var(--panel); border:1px solid var(--border); border-radius:50%; }
+#appearance svg { width:21px; }
+[data-mode=light] #appearance svg:first-child, [data-mode=dark] #appearance svg:last-child { display:none; }
+#home { width:min(100%,620px); padding:32px 16px; margin:auto; text-align:center; }
+.welcome h1 { font:normal clamp(36px,5vw,50px)/1.15 Georgia,serif; margin:0 0 12px; }
+#changeLevel { color:var(--accent); background:transparent; border:none; font-size:15px; }
+#continueGame { margin-top:12px; }
+.choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:24px; }
+.choices button { text-wrap:balance; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:9px; min-height:clamp(132px,20vh,165px); padding:14px 9px; text-align:center; font-size:clamp(15px,2vw,18px); font-weight:600; }
+.choices svg { width:29px; color:var(--accent); margin-bottom:4px; }
+.choices small { color:var(--muted); font:400 13px/1.35 system-ui; }
+.choices button,#levels button { background:var(--panel); border:1px solid var(--border); border-radius:14px; box-shadow:none; }
+#levels button { text-align:left; }
+#levels, #lesson { text-align:center; }
+#levels button span { color:var(--accent); }
+.choices button:hover,#appearance:hover,#levels button:is(:hover,[aria-pressed=true]) { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,var(--panel)); }
+footer { display:grid; grid-template-columns:1fr auto 1fr; margin-top:auto; padding:20px 14px; }
+footer span { grid-column:2; font:600 11px system-ui; letter-spacing:.3em; color:var(--muted); }
+footer a { justify-self:end; }
+body:has(#home:not([hidden])) footer { margin-top:0; }
+@media(max-width:370px){ .header { gap:6px; padding-inline:9px; } .brand-name { letter-spacing:0; } .choices { gap:9px; } }
+:root[data-mode=light] { color-scheme:light; --bg:#f6f5f0; --panel:#fffefa; --border:#dcded5; --text:#202e28; --muted:#59665e; --accent:#855a19; --green:#345c46; }
+[data-mode=light] :is(dialog,.panel,.player,.replay-panel,.saved-match,.saved-matches,.history-scroll) { background:var(--panel); color:var(--text); border-color:var(--border); }
+[data-mode=light] :is(.secondary,.theme-option,.replay-buttons button,.clock-face,select,input[type=text],input[type=number],.promotion-choices button,.brand-mark,.close) { color:var(--text); background:#eeefe8; border-color:#c9cec3; }
+[data-mode=light] :is(.secondary:hover:not(:disabled),.theme-option[aria-pressed=true],.clock-face.running,.player.active,.move-row button.current,.move-row button:hover) { background:#dfebdf; color:#1f392b; border-color:#75907e; }
+[data-mode=light] :is(.primary,.primary:hover) { background:#29523f; color:white; }
+[data-mode=light] :is(.hint,.captured,.empty,label,.setting-row strong,.saved-match .details,.replay-progress,#gameResult) { color:var(--muted); }
+[data-mode=light] :is(.mate-crown,#mateWinner,.brand-mark) { color:var(--accent); }
+[data-mode=light] :is(.clock-face.low,.saved-match-actions .remove) { color:#992d20; background:#ffede6; }
+[data-mode=light] .move-row:nth-child(even) { background:#f4f5f0; }
+[data-mode=light] :focus-visible { outline-color:#946518; }
+#levels .eyebrow { justify-content:center; }
+#lesson .dialog-head { text-align:left; }
+#levels button { font-family:inherit; }
