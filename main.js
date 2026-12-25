@@ -2,7 +2,7 @@ import {boardSound} from './sound.js';
 import {color,kind,square} from './engine.js';
 import {Board3D} from './renderer.js?v=7';
 import {chooseMove} from './ai.js';
-import {Match,DEFAULT_SETTINGS,formatClock,restoreMatch,replayPosition,KEYS,loadSaved,writeSaved} from './match.js';
+import {Match,DEFAULT_SETTINGS,formatClock,restoreMatch,replayPosition,KEYS,loadSaved,writeSaved} from './match.js?v=8';
 import {THEMES,themeFor} from './themes.js';
 import {MOVE_MS,CAPTURE_MS} from './animation.js';
 
@@ -82,11 +82,38 @@ function afterMove(){
   scheduleAI(false,reduced()?0:(entry.captured?CAPTURE_MS:MOVE_MS));
   render(entry);
   const result=match.result();
-  if(result.reason==='Checkmate'){
-    $('mateWinner').textContent=sideName(result.winner)+' wins';
-    $('mateDialog').showModal();
-  }
+  if(result.reason==='Checkmate')showResult(result);
 }
+function showResult(result){
+  $('mateTitle').textContent=result.abandoned?'Game ended':result.reason;
+  $('mateWinner').textContent=result.winner?sideName(result.winner)+' wins':'No winner';
+  $('mateReplay').hidden=!match.game.history.length;
+  $('mateDialog').showModal();
+}
+function askFinish(action){
+  if(review||match.result().over)return;
+  const side=match.settings.mode==='computer'?match.settings.human:match.game.state.turn;
+  const label=action==='forfeit'?'Forfeit':'End game';
+  $('finishTitle').textContent=label+'?';
+  $('finishNote').textContent=action==='forfeit'
+    ? sideName(side)+' forfeits and '+sideName(side==='w'?'b':'w')+' wins. This cannot be undone.'
+    : 'Stop this match without a winner or a draw. You can replay the moves, but cannot resume play.';
+  $('confirmFinish').textContent=label;
+  $('confirmFinish').onclick=()=>{
+    $('finishDialog').close();
+    if(!match.finish(action)){if(match.flag)expire();return;}
+    safeStop();
+    cancelVisuals();
+    selected=-1;
+    persistActive();
+    render();
+    showResult(match.result());
+  };
+  $('finishDialog').showModal();
+}
+$('forfeit').onclick=()=>askFinish('forfeit');
+$('endGame').onclick=()=>askFinish('end');
+$('cancelFinish').onclick=()=>$('finishDialog').close();
 function openPromotion(){
   const isWhite=liveGame().state.turn==='w';$('promotionChoices').replaceChildren();
   for(let k of ['q','r','b','n']){const b=document.createElement('button');b.textContent=icons[isWhite?k.toUpperCase():k];b.setAttribute('aria-label','Promote to '+names[k]);b.onclick=()=>{if(!pending)return;let {from,to}=pending;closePromotion();commit(from,to,k);};$('promotionChoices').append(b);}promotion.showModal();
@@ -130,12 +157,14 @@ function render(entry=null){
     $(side==='w'?'whiteCaptured':'blackCaptured').textContent=captures;
   }
   $('gameMode').textContent=review?'MATCH REPLAY':settings.mode==='computer'?'VERSUS COMPUTER':'LOCAL MULTIPLAYER';
-  $('turnTitle').textContent=result.over?(result.winner?sideName(result.winner)+' wins':'Draw'):review?sideName(s.turn)+' to move':match.paused?'Match paused':thinking?'Computer thinking…':sideName(s.turn)+' to move';
+  $('turnTitle').textContent=result.over?(result.abandoned?'Game ended':result.winner?sideName(result.winner)+' wins':'Draw'):review?sideName(s.turn)+' to move':match.paused?'Match paused':thinking?'Computer thinking…':sideName(s.turn)+' to move';
   $('turnDetail').textContent=result.over?result.reason:review?'Review recorded moves. Live play is paused.':match.paused?'Resume when you are ready.':thinking?'The computer is choosing a move.':result.check?'Check! Protect your king.':selected>=0?'Select a highlighted destination.':g.history.length?'Select a piece to continue.':'Make your opening move.';
   $('moveNumber').textContent=s.full;$('gameResult').textContent=result.over?'Game over':review?'Replay':match.paused?'Paused':result.check?'Check':'In progress';
   $('resumeClock').hidden=!!review||!match.paused||result.over;
   $('modeSummary').textContent=settings.mode==='computer'?'Computer':'Local multiplayer';$('levelSummary').textContent=settings.mode==='computer'?levelName[settings.level]:'Not applicable';$('sideSummary').textContent=settings.mode==='computer'?sideName(settings.human):'Both colors';$('timeSummary').textContent=timeSummary(settings);
-  $('undo').disabled=!!review||(settings.mode==='computer'?!g.history.some(h=>h.before.turn===settings.human):!g.history.length);
+  $('finishActions').hidden=!!review||result.over;
+  if(result.over&&$('finishDialog').open)$('finishDialog').close();
+  $('undo').disabled=!!review||!!match.ending||(settings.mode==='computer'?!g.history.some(h=>h.before.turn===settings.human):!g.history.length);
   $('copy').disabled=!(review?review.record.moves.length:g.history.length);$('reviewCurrent').disabled=!!review||!match.game.history.length;
   $('saveMatch').disabled=!!review;$('saveForm').hidden=!!review;$('settings').disabled=!!review;$('newGame').disabled=!!review;
   $('savedCount').textContent=saved.length+' saved';
@@ -229,7 +258,7 @@ $('undo').onclick=()=>{
 };
 
 // The saved library stores independent snapshots and the active match separately.
-function describeRecord(record,loaded){const result=loaded.result(),setting=loaded.settings,date=new Date(record.updated);return (setting.mode==='computer'?'Computer · '+levelName[setting.level]:'Local multiplayer')+' · '+timeSummary(setting)+' · '+record.moves.length+' moves · '+(result.over?(result.winner?sideName(result.winner)+' won':'Draw'):'In progress')+' · '+(Number.isNaN(date.getTime())?'Saved':date.toLocaleDateString());}
+function describeRecord(record,loaded){const result=loaded.result(),setting=loaded.settings,date=new Date(record.updated);return (setting.mode==='computer'?'Computer · '+levelName[setting.level]:'Local multiplayer')+' · '+timeSummary(setting)+' · '+record.moves.length+' moves · '+(result.over?(result.abandoned?'Game ended':result.winner?sideName(result.winner)+' won':'Draw'):'In progress')+' · '+(Number.isNaN(date.getTime())?'Saved':date.toLocaleDateString());}
 function archiveList(){
   const list=$('savedMatches');list.replaceChildren();$('savedCount').textContent=saved.length+' saved';
   if(!saved.length){const p=document.createElement('div');p.className='archive-empty';p.textContent='No saved matches yet.';list.append(p);return;}
@@ -292,7 +321,7 @@ function toggleReplay(){
   replayTimer=setInterval(()=>seek(review.ply+1,true),850);updatePlaybackUI();
 };
 function pgn(){
-  const g=review?review.full.game:liveGame(),result=review?review.full.result():match.result(),settings=displayedSettings(),end=result.over?(result.winner==='w'?'1-0':result.winner==='b'?'0-1':'1/2-1/2'):'*',moves=[];
+  const g=review?review.full.game:liveGame(),result=review?review.full.result():match.result(),settings=displayedSettings(),end=result.over&&!result.abandoned?(result.winner==='w'?'1-0':result.winner==='b'?'0-1':'1/2-1/2'):'*',moves=[];
   for(let i=0;i<g.history.length;i++){if(i%2===0)moves.push((i/2+1)+'.');moves.push(g.history[i].san);}
   return '[Event "Ivory & Obsidian"]\n[Site "Browser"]\n[Date "'+new Date(review?review.full.created:match.created).toISOString().slice(0,10).replaceAll('-','.')+'"]\n[Round "1"]\n[White "'+(settings.mode==='computer'&&settings.human==='b'?'Computer':'Player')+'"]\n[Black "'+(settings.mode==='computer'&&settings.human==='w'?'Computer':'Player')+'"]\n[Result "'+end+'"]\n\n'+moves.join(' ')+' '+end;
 }

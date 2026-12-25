@@ -50,6 +50,10 @@
       <div class="panel-head"><h2>Move history</h2><span id="plyCount">0 moves</span></div>
       <div class="history-head" aria-hidden="true"><span>#</span><span>White</span><span>Black</span></div>
       <div class="history-scroll" id="history"><div class="empty">Your moves will appear here.</div></div>
+      <div class="game-actions" id="finishActions">
+        <button class="secondary" id="forfeit">Forfeit</button>
+        <button class="secondary" id="endGame">End game</button>
+      </div>
       <div class="game-actions"><button id="undo" class="secondary" disabled>↶ Undo</button><button id="copy" class="secondary" disabled>Copy PGN</button><button id="reviewCurrent" class="secondary wide review-action" disabled>Replay moves</button></div>
     </section>
     <section class="panel match-panel"><div class="panel-head"><h2>Match settings</h2></div><div class="setting-row"><span>Mode</span><strong id="modeSummary">Computer</strong></div><div class="setting-row"><span>Difficulty</span><strong id="levelSummary">Medium</strong></div><div class="setting-row"><span>Playing as</span><strong id="sideSummary">White</strong></div><div class="setting-row"><span>Time control</span><strong id="timeSummary">Untimed</strong></div><button id="settings" class="secondary wide">Change settings</button></section>
@@ -76,6 +80,14 @@
   <p class="dialog-note">Save a snapshot, resume from it, or replay its moves. Clearing browser data removes saved matches.</p>
   <div id="savedMatches" class="saved-matches"></div>
 </dialog>
+<dialog id="finishDialog" aria-labelledby="finishTitle" aria-describedby="finishNote">
+  <h2 id="finishTitle"></h2>
+  <p class="dialog-note" id="finishNote"></p>
+  <div class="game-actions">
+    <button class="secondary" id="cancelFinish" autofocus>Cancel</button>
+    <button class="primary" id="confirmFinish"></button>
+  </div>
+</dialog>
 <dialog id="mateDialog" aria-labelledby="mateTitle" aria-describedby="mateWinner">
   <button id="mateClose" type="button" aria-label="Close and inspect board">×</button>
   <div class="mate-crown" aria-hidden="true">♚</div>
@@ -88,6 +100,6 @@
 </dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript>JavaScript is required to play this chess game.</noscript>
-<script type="module" src="./main.js?v=7"></script>
+<script type="module" src="./main.js?v=8"></script>
 </body>
 </html>

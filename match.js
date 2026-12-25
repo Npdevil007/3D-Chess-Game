@@ -36,14 +36,29 @@ export function timeResult(state,flag){
   const canMate=state.board.some(p=>color(p)===opponent&&p.toLowerCase()!=='k');
   return {over:true,winner:canMate?opponent:undefined,reason:canMate?((flag==='w'?'White':'Black')+' ran out of time'):'Time expired; no mating material'};
 }
+function manualResult(action,settings,turn){
+  if(action==='end')return {over:true,reason:'Ended without a result',abandoned:true};
+  const loser=settings.mode==='computer'?settings.human:turn;
+  return {over:true,winner:enemy(loser),reason:(loser==='w'?'White':'Black')+' forfeited'};
+}
+
 export class Match {
   constructor(settings=DEFAULT_SETTINGS,now=Date.now){
     this.settings=normalizeSettings(settings);this.game=new Game();this.clock=new Clock(this.settings,now);
     this.snapshots=[this.clock.snapshot()];this.flag=null;this.paused=false;this.created=now();
   }
-  result(){return this.flag?timeResult(this.game.state,this.flag):this.game.result();}
+  finish(action){
+    if(!['forfeit','end'].includes(action)||this.result().over)return false;
+    this.pause();
+    if(this.flag)return false;
+    this.ending=action;
+    return true;
+  }
+  result(){
+    if(this.ending)return manualResult(this.ending,this.settings,this.game.state.turn);
+    return this.flag?timeResult(this.game.state,this.flag):this.game.result();}
   tick(){
-    if(this.flag||this.paused||this.game.result().over)return false;
+    if(this.ending||this.flag||this.paused||this.game.result().over)return false;
     const flag=this.clock.sync();if(flag){this.flag=flag;return true;}return false;
   }
   start(){
@@ -60,12 +75,12 @@ export class Match {
     this.snapshots.push(this.clock.snapshot());return true;
   }
   undo(){
-    if(!this.game.history.length)return false;
+    if(this.ending||!this.game.history.length)return false;
     this.clock.pause();this.flag=null;this.game.undo();this.snapshots.pop();this.clock.restore(this.snapshots.at(-1));return true;
   }
   record(name='',id=''){
     this.tick();
-    return {version:1,id,name:String(name).slice(0,60),created:this.created,updated:this.clock.now(),settings:{...this.settings},moves:this.game.history.map(h=>({from:h.m.from,to:h.m.to,promotion:h.m.promotion||undefined})),snapshots:this.snapshots.map(s=>({...s})),clock:this.clock.snapshot(),flag:this.flag};
+    return {version:1,id,name:String(name).slice(0,60),created:this.created,updated:this.clock.now(),settings:{...this.settings},moves:this.game.history.map(h=>({from:h.m.from,to:h.m.to,promotion:h.m.promotion||undefined})),snapshots:this.snapshots.map(s=>({...s})),clock:this.clock.snapshot(),flag:this.flag,ending:this.ending};
   }
 }
 function validTimes(s){return s&&['w','b'].every(k=>Number.isFinite(s[k])&&s[k]>=0&&s[k]<=86400000*7);}
@@ -77,13 +92,17 @@ export function restoreMatch(record,now=Date.now){
   }
   const flag=record.flag;
   if(flag!==null&&flag!==undefined&&(!['w','b'].includes(flag)||flag!==m.game.state.turn||record.clock[flag]!==0||!m.clock.timed||m.game.result().over))throw Error('Invalid saved result');
+  if(record.ending!==undefined){
+    if(!['forfeit','end'].includes(record.ending)||flag||m.game.result().over)throw Error('Invalid ending');
+    m.ending=record.ending;
+  }
   m.snapshots=record.snapshots.map(s=>({...s}));m.clock.restore(record.clock);m.flag=flag||null;m.created=Number.isFinite(record.created)?record.created:now();m.paused=!m.result().over;return m;
 }
 // Replay rebuilds a position from recorded, validated moves. It never edits a live match.
 export function replayPosition(record,ply){
   if(!Number.isInteger(ply)||ply<0||ply>record.moves.length)throw Error('Invalid playback position');
   const game=new Game();for(const move of record.moves.slice(0,ply))if(!game.move(move.from,move.to,move.promotion||'q'))throw Error('Invalid playback move');
-  return {game,clock:ply===record.moves.length?{...record.clock}:{...record.snapshots[ply]},result:ply===record.moves.length&&record.flag?timeResult(game.state,record.flag):game.result()};
+  return {game,clock:ply===record.moves.length?{...record.clock}:{...record.snapshots[ply]},result:ply===record.moves.length&&record.ending?manualResult(record.ending,record.settings,game.state.turn):ply===record.moves.length&&record.flag?timeResult(game.state,record.flag):game.result()};
 }
 export const KEYS={archive:'ivory-chess.archive.v1',active:'ivory-chess.active.v1',theme:'ivory-chess.theme.v1'};
 export function loadSaved(storage,key,fallback){try{const raw=storage.getItem(key);return raw?JSON.parse(raw):fallback;}catch{return fallback;}}

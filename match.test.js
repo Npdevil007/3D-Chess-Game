@@ -57,3 +57,26 @@ for(const [winner,line] of [
     assert.equal(m.result().over,false);
   });
 }
+
+for(const action of ['forfeit','end']){
+  test(action+' stops the clock, blocks play and persists through replay',()=>{
+    const m=new Match({mode:'local',minutes:3},()=>0);
+    m.start();
+    move(m,'e2e4');
+    assert.ok(m.finish(action));
+    assert.equal(m.clock.running,null);
+    assert.equal(m.result().winner,action==='forfeit'?'w':undefined);
+    assert.equal(m.result().over,true);
+    assert.equal(move(m,'e7e5'),false);
+    assert.equal(m.undo(),false);
+    const record=m.record();
+    assert.deepEqual(restoreMatch(record).result(),m.result());
+    assert.deepEqual(replayPosition(record,1).result,m.result());
+    assert.equal(replayPosition(record,0).result.over,false);
+  });
+}
+test('human can forfeit during the computer turn',()=>{
+  const m=new Match({mode:'computer',human:'b'});
+  m.finish('forfeit');
+  assert.equal(m.result().winner,'w');
+});
