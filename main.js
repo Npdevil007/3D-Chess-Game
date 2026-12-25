@@ -49,6 +49,7 @@ let match=new Match(DEFAULT_SETTINGS),review=null,selected=-1,renderer=null,flat
 let themeId=loadSaved(storage,KEYS.theme,'classic');if(!Object.hasOwn(THEMES,themeId))themeId='classic';
 const setup=$('setupDialog'),promotion=$('promotionDialog'),flatBoard=$('flatBoard'),archive=$('archiveDialog');
 let hasGame=false;
+let dismissedGame=null;
 const historyKey='chess.completed';
 let completed=loadSaved(storage,historyKey,[]);
 if(!Array.isArray(completed))completed=[];
@@ -108,14 +109,18 @@ function afterMove(){
   persistActive(true);
   scheduleAI(false,reduced()?0:(entry.captured?CAPTURE_MS:MOVE_MS));
   render(entry);
-  const result=match.result();
-  if(result.reason==='Checkmate')showResult(result);
 }
-function showResult(result){
-  $('mateTitle').textContent=result.abandoned?'Game ended':result.reason;
-  $('mateWinner').textContent=result.winner?sideName(result.winner)+' wins':'No winner';
-  $('mateReplay').hidden=!match.game.history.length;
-  $('mateDialog').showModal();
+function renderResult(game,result){
+  const panel=$('mateDialog');
+  if(!result.over)dismissedGame=null;
+  panel.hidden=!result.over||dismissedGame===game;
+  const title=result.abandoned?'Game ended':result.winner?sideName(result.winner)+' wins':'Draw';
+  $('boardStatus').textContent=result.over?title+' · '+result.reason:'THE BOARD';
+  if(panel.hidden)return;
+  $('mateTitle').textContent=title;
+  $('mateWinner').textContent=result.reason;
+  $('mateActions').hidden=!!review;
+  $('mateReplay').hidden=!game.history.length;
 }
 function askFinish(action){
   if(review||match.result().over)return;
@@ -134,7 +139,7 @@ function askFinish(action){
     selected=-1;
     persistActive(true);
     render();
-    showResult(match.result());
+
   };
   $('finishDialog').showModal();
 }
@@ -164,10 +169,7 @@ function scheduleAI(update=true,delay=0){
 }
 function render(entry=null){
   const g=displayedGame(),s=g.state,result=displayedResult(),settings=displayedSettings(),targets=!review&&!match.paused&&!result.over&&selected>=0?[...new Set(g.moves().filter(m=>m.from===selected).map(m=>m.to))]:[],lastMove=g.history.at(-1)?.m,last=lastMove?[lastMove.from,lastMove.to]:[],check=result.check||result.reason==='Checkmate'?s.board.indexOf(s.turn==='w'?'K':'k'):-1;
-  const mate=result.reason==='Checkmate';
-  const banner=$('boardStatus');
-  banner.classList.toggle('mate',mate);
-  banner.textContent=mate?'Checkmate · '+sideName(result.winner)+' wins':'THE BOARD';
+  renderResult(g,result);
   $('boardHint').textContent=result.over
     ? (review?'Final position. Step back to review the moves.':'Game over. Review the moves or start a new game.')
     : flat?'Choose a piece, then a highlighted square. Use Tab and Enter to play with a keyboard.':locked?'Camera locked. Select a piece and a highlighted square to move.':'Select a piece, then a highlighted square. Drag the board to orbit; use the scroll wheel or +/− to zoom.';
@@ -350,10 +352,14 @@ function closeReplay(continueLive=true){
 $('reviewCurrent').onclick=()=>{if(match.game.history.length)beginReplay(match.record('Current match'));};
 $('exitReplay').onclick=()=>review?.fromHome?goHome():closeReplay();$('replayFirst').onclick=()=>{stopReplay();seek(0);};$('replayPrev').onclick=()=>{stopReplay();seek(review.ply-1);};$('replayNext').onclick=()=>{stopReplay();seek(review.ply+1,true);};$('replayLast').onclick=()=>{stopReplay();seek(review.record.moves.length);};
 $('replaySlider').oninput=e=>{stopReplay();seek(Number(e.target.value));};
-$('mateClose').onclick=()=>$('mateDialog').close();
-$('mateNew').onclick=()=>{$('mateDialog').close();openSetup();};
+$('mateClose').onclick=()=>{
+  dismissedGame=displayedGame();
+  $('mateDialog').hidden=true;
+  $('viewToggle').focus({preventScroll:true});
+};
+$('mateExit').onclick=goHome;
+$('mateNew').onclick=openSetup;
 $('mateReplay').onclick=()=>{
-  $('mateDialog').close();
   beginReplay(match.record('Current match'));
   if(review){toggleReplay();$('replayPlay').focus({preventScroll:true});}
 };

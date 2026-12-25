@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#151918">
 <meta name="description" content="Play a beautifully crafted 3D chess game against a computer or a friend. Free, no downloads or accounts required.">
 <title>3D Chess</title>
-<link rel="stylesheet" href="./style.css?v=11">
+<link rel="stylesheet" href="./style.css?v=12">
 </head>
 <body>
 <header class="header">
@@ -49,6 +49,16 @@
       <canvas id="boardCanvas" aria-label="3D chess board. Tap a piece and destination. Drag to orbit; scroll to zoom. Switch to 2D view for keyboard play."></canvas>
       <canvas id="labels" aria-hidden="true"></canvas>
       <div id="flatBoard" class="flat-wrap" hidden><div class="flat-board" id="squares" aria-label="2D chess board"></div></div>
+      <div hidden role="region" id="mateDialog" aria-labelledby="mateTitle" aria-describedby="mateWinner">
+        <button id="mateClose" type="button" aria-label="Close and inspect board">×</button>
+        <h2 id="mateTitle">Checkmate</h2>
+        <p id="mateWinner"></p>
+        <div id="mateActions">
+          <button type="button" class="secondary" id="mateExit">Exit</button>
+          <button type="button" class="secondary" id="mateReplay">Replay</button>
+          <button type="button" class="primary" id="mateNew">New game</button>
+        </div>
+      </div>
       <div class="view-controls" aria-label="Camera controls">
         <button id="lockBoard" type="button" aria-label="Lock board camera" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0V10M12 14v3"/></svg>
@@ -116,18 +126,9 @@
     <button class="primary" id="confirmFinish"></button>
   </div>
 </dialog>
-<dialog id="mateDialog" aria-labelledby="mateTitle" aria-describedby="mateWinner">
-  <button id="mateClose" type="button" aria-label="Close and inspect board">×</button>
-  <div class="mate-crown" aria-hidden="true">♚</div>
-  <h2 id="mateTitle">Checkmate</h2>
-  <p id="mateWinner"></p>
-  <div id="mateActions">
-    <button type="button" class="secondary" id="mateReplay">Replay</button>
-    <button type="button" class="primary" id="mateNew">New game</button>
-  </div>
-</dialog>
+
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript>JavaScript is required to play this chess game.</noscript>
-<script type="module" src="./main.js?v=11"></script>
+<script type="module" src="./main.js?v=12"></script>
 </body>
 </html>

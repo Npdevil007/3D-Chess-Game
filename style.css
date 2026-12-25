@@ -33,34 +33,27 @@ input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.time-inp
 .flat-board{position:relative;border-color:var(--board-frame)}.square{background:var(--tile-light)}.square.dark{background:var(--tile-dark)}.square.selected{background:var(--tile-selected)}.square.last{box-shadow:inset 0 0 0 3px var(--tile-highlight)}.square.check{background:#b95443}.square.white-piece{color:var(--piece-white)}.square.black-piece{color:var(--piece-black)}.square.target:after{background:var(--tile-highlight)}.square.target.has-piece:after{background:transparent;border-color:var(--tile-highlight)}.piece-glyph{display:inline-block;position:relative;z-index:1;pointer-events:none}.flat-ghost{position:absolute;display:grid;place-items:center;transform-origin:center;z-index:3;font-family:"DejaVu Sans","Segoe UI Symbol","Noto Sans Symbols 2",serif;pointer-events:none;text-shadow:0 1px 2px #181512}.flat-capture-ring{position:absolute;inset:6%;border:3px solid var(--tile-highlight);border-radius:50%;z-index:4;pointer-events:none}
 @media(max-width:700px){.clock-face{font-size:20px;min-width:64px;padding:7px 6px}.clock-face.untimed{font-size:17px;min-width:32px}.player .captured{max-width:25%;font-size:16px}.theme-grid{grid-template-columns:1fr 1fr}.theme-option{font-size:12px}.replay-panel{padding:11px}.replay-buttons button{min-width:40px;padding:7px 10px}.archive-dialog{padding:17px}}
 
-.scene-label.mate {
-  box-shadow: 0 4px 12px #0007, inset 0 1px #fff7;
-  background: #f8df9e;
-  color: #231c12;
-  border-radius: 8px;
-  padding: 6px 10px;
-  font-size: clamp(13px, 3.8vw, 17px);
-  font-weight: 700;
-  letter-spacing: normal;
+.scene-label { max-width:68%; line-height:1.4; }
+#mateDialog {
+  position:absolute; inset:0; z-index:5; margin:auto; height:fit-content;
+  width:min(360px,94%); padding:18px 12px 14px; text-align:center;
+  background:var(--panel); border:1px solid var(--accent); border-radius:16px;
+  box-shadow:0 22px 52px #0009,0 6px 14px #0006;
 }
-#mateActions { display: flex; justify-content: center; gap: 12px; margin-top: 12px; }
-#mateDialog { margin: auto; text-align: center; width: min(360px, 90vw); border-color: #c7ab71;
-  box-shadow: 0 32px 64px -12px #000c, 0 10px 22px #0008, inset 0 1px #fff2;
-}
-#mateDialog::backdrop { backdrop-filter: blur(2px); background: #080c0899; }
-#mateClose { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; background: transparent; color: inherit; font-size: 24px; }
+#mateActions { display:flex; justify-content:center; gap:7px; }
+#mateClose { border:0; position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; background: transparent; color: inherit; font-size: 24px; }
 .mate-crown { color: #f8df9e; font-size: 48px; }
-#mateTitle { font: 36px Georgia, serif; margin: 0; }
-#mateWinner { margin: 8px 0 22px; color: #f8df9e; font-size: 18px; }
+#mateTitle { font: clamp(24px,6vw,32px) Georgia, serif; margin: 0 28px; }
+#mateWinner { margin: 5px 0 16px; color: var(--accent); font-size: 15px; }
 #mateActions button {
-  flex: 1;
+  flex: 1 1 auto; padding: 8px 5px;
   min-height: 44px;
   font-size: 14px;
-  box-shadow: 0 3px 0 #101610, 0 7px 12px #0007, inset 0 1px #fff3;
+  box-shadow: 0 2px 0 #0003, 0 4px 9px #0003, inset 0 1px #fff3;
 }
 #mateActions button:active { box-shadow: 0 1px 3px #0006, inset 0 2px 4px #0003; }
 @media (prefers-reduced-motion: no-preference) {
-  #mateDialog[open] { animation: mate-in .3s ease-out, mate-float 4s .3s ease-in-out infinite; }
+  #mateDialog:not([hidden]) { animation: mate-in .3s ease-out, mate-float 4s .3s ease-in-out infinite; }
   #mateDialog:hover { animation-play-state: running, paused; }
   #mateActions button { transition: translate .16s, box-shadow .16s; }
   #mateActions button:is(:hover, :focus-visible):not(:active) {
